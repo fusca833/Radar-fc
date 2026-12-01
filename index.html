@@ -142,7 +142,7 @@ body.on-radar #dayBar.has{display:block}
 #dayBar .dayscore{font-size:24px;font-weight:bold;margin-top:2px}
 #dayBar .daydet{font-size:11px;color:var(--mu);text-align:right;line-height:1.6}
 #dayBar .daynote{font-size:10px;color:var(--dim);margin-top:5px;padding-left:2px}
-#top4Streak{margin:10px 0}
+#top4Streak,#alvStreak{margin:10px 0}
 .streak-days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .streak-day{background:var(--c1);border:1px solid var(--b1);border-radius:8px;padding:6px 8px;font-size:11px;text-align:center;min-width:52px}
 .streak-day.g{border-color:var(--gbd)}.streak-day.r{border-color:#b63d4a}
@@ -211,6 +211,7 @@ body.on-radar #dayBar.has{display:block}
 <section class="page" id="alav">
  <div class="hero"><h2>🚀 Alavancagem</h2><p>O app escolhe sozinho os 2 jogos com as maiores probabilidades de green do dia, usando só times com histórico completo. Depois você simula quanto a banca vira reinvestindo a cada acerto.</p></div>
  <div class="toolbar"><button class="active" data-aday="today">Hoje</button><button data-aday="tomorrow">Amanhã</button></div>
+ <div id="alvStreak"></div>
  <div id="alvBox"><div class="loading">Analisando os jogos e o histórico dos times...</div></div>
  <div class="section"><h3>🧮 Simulador de alavancagem</h3></div>
  <div class="panel" id="levPanel">
@@ -894,7 +895,7 @@ async function resolveMultiplas(){
    try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${path}/scoreboard?dates=${ymd}&limit=100`,{cache:"no-store"});if(!r.ok)continue;const d=await r.json();(d.events||[]).forEach(e=>{const c=e.competitions?.[0]||{};if(!getStatus(e,c).completed)return;const t=c.competitors||[],hs=getScore(t.find(x=>x.homeAway==="home")?.score),as=getScore(t.find(x=>x.homeAway==="away")?.score);if(!Number.isFinite(hs)||!Number.isFinite(as))return;groups[k].forEach(l=>{if(String(l.id)===String(e.id)&&l.result==="pending"){l.result=evalLeg(l.key,hs,as);l.score=hs+" x "+as;changed=true}})})}catch(e){}
   }
  }finally{resolvingMulti=false}
- if(changed){saveMultiplas();renderDuplaHistory();if(selected==="dupla")renderMultiResult();if($("#alav").classList.contains("active"))alvRender()}
+ if(changed){saveMultiplas();renderDuplaHistory();updateAlvStreak();if(selected==="dupla")renderMultiResult();if($("#alav").classList.contains("active"))alvRender()}
 }
 function evHTML(m){
  const comb=m.legs.reduce((x,l)=>x*l.prob/100,1),o=Number(m.odd);
@@ -1047,6 +1048,24 @@ function renderMultiBox(){
  renderMultiControls();renderMultiResult()
 }
 
+/* SEQUÊNCIA DE DIAS (usada pelo Top 4 e pela Alavancagem)
+   Um dia só conta como GREEN quando TODOS os jogos daquele dia deram green.
+   Se qualquer jogo der red, a sequência volta para 0 (o dia vira RED).
+   Dias ainda em aberto (sem nenhum red) e dias sem jogos não somam nem quebram a sequência. */
+function streakCalc(days){
+ let cur=0,best=0;
+ days.forEach(d=>{
+  if(d.st==="red")cur=0;
+  else if(d.st==="green"){cur++;if(cur>best)best=cur}
+ });
+ return{cur,best,days}
+}
+function streakHTML(title,info,note){
+ const last=info.days.slice(-7).reverse();
+ const chip=d=>'<div class="streak-day '+(d.st==="green"?"g":d.st==="red"?"r":"")+'"><div class="muted" style="margin:0">'+fmtKey(d.k).slice(0,5)+'</div><div>'+(d.st==="green"?"✅":d.st==="red"?"❌":"⏳")+'</div><div class="muted" style="margin:0">'+d.g+'/'+d.n+'</div></div>';
+ return'<div class="panel"><h3 style="margin-bottom:0">'+title+'</h3><div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>SEQUÊNCIA ATUAL</small><strong class="'+(info.cur>0?"green":"")+'">'+info.cur+' dia'+(info.cur===1?"":"s")+'</strong></div><div class="dupla-stat"><small>RECORDE</small><strong>'+info.best+' dia'+(info.best===1?"":"s")+'</strong></div></div>'+(last.length?'<div class="streak-days">'+last.map(chip).join("")+'</div>':'<div class="market-note" style="margin-top:0">Ainda não há dias gravados.</div>')+'<div class="market-note">'+note+'</div></div>'
+}
+
 /* ALAVANCAGEM: escolhe sozinha os 2 jogos mais confiáveis do dia.
    Regras: só jogos que ainda não começaram, só times com 8+ jogos de histórico, só chance dupla / +1,5 / −3,5 gols (sem vitória seca),
    probabilidade ajustada de 70% ou mais, copas e competições com mau desempenho ficam de fora.
@@ -1055,6 +1074,18 @@ const ALV_MIN=70,ALV_SAMPLE=8;
 let alvDay="today",alvBusy=false,alvCache={dk:"",t:0,list:[]};
 const alvOff=()=>alvDay==="tomorrow"?1:0;
 const alvKey=()=>dateKey(alvOff())+"v";
+function alvStreakInfo(){
+ const todayK=dateKey(),days=[];
+ Object.keys(multiplas).filter(k=>/^\d{8}v$/.test(k)&&k.slice(0,8)<=todayK).sort().forEach(k=>{
+  const m=multiplas[k];if(!m||!Array.isArray(m.legs)||!m.legs.length)return;
+  days.push({k:k.slice(0,8),st:multiStatus(m),n:m.legs.length,g:m.legs.filter(l=>l.result==="green").length})
+ });
+ return streakCalc(days)
+}
+function updateAlvStreak(){
+ const el=$("#alvStreak");if(!el)return;
+ el.innerHTML=streakHTML("🚀 Sequência da Alavancagem",alvStreakInfo(),"Cada dia só soma quando os 2 jogos da Alavancagem dão green. Se um único jogo der red, a sequência reinicia em 0. Dias ainda em aberto não somam nem quebram a sequência.")
+}
 async function alvLoadGames(force){
  const dk=dateKey(alvOff());
  if(!force&&alvCache.dk===dk&&Date.now()-alvCache.t<300000)return alvCache.list;
@@ -1107,7 +1138,8 @@ function alvHTML(m,key){
 function alvEmpty(text){
  const box=$("#alvBox");
  box.innerHTML='<div class="empty">'+text+'</div><button class="full" id="alvRetry">🔄 Tentar de novo</button>';
- $("#alvRetry").onclick=()=>alvEnsure(true)
+ $("#alvRetry").onclick=()=>alvEnsure(true);
+ updateAlvStreak()
 }
 function alvRender(){
  const el=$("#alvBox");if(!el)return;
@@ -1120,6 +1152,7 @@ function alvRender(){
  });
  if(ch){saveMultiplas();renderDuplaHistory()}
  el.innerHTML=alvHTML(m,key);
+ updateAlvStreak();
  const c=$("#alvCopy");if(c)c.onclick=()=>copyText(multiText(m,key));
  const cc=$("#alvCalc");if(cc)cc.onclick=()=>{
   const comb=m.legs.reduce((x,l)=>x*l.prob/100,1);
@@ -1161,6 +1194,7 @@ async function alvWork(key,force){
 async function alvEnsure(force){
  if(alvBusy)return;
  alvBusy=true;const key=alvKey();
+ updateAlvStreak();
  try{await alvWork(key,force)}finally{alvBusy=false}
  if(alvKey()!==key&&$("#alav").classList.contains("active"))alvEnsure()
 }
@@ -1239,13 +1273,9 @@ function top4Ids(){
  return top4P
 }
 
-/* SEQUÊNCIA DE DIAS DO TOP 4
-   Um dia só conta como GREEN quando TODOS os jogos do Top 4 daquele dia deram green.
-   Se qualquer jogo do Top 4 der red, a sequência volta para 0 (o dia vira RED).
-   Dias com jogos ainda em aberto (sem nenhum red) e dias sem Top 4 não somam nem quebram a sequência. */
+/* SEQUÊNCIA DE DIAS DO TOP 4: um dia só soma quando TODOS os jogos do Top 4 dele deram green; um red zera a sequência. */
 function top4StreakInfo(){
- const todayK=dateKey(),keys=Object.keys(top4Store).filter(k=>k<=todayK).sort();
- let cur=0,best=0;const days=[];
+ const todayK=dateKey(),keys=Object.keys(top4Store).filter(k=>k<=todayK).sort(),days=[];
  keys.forEach(k=>{
   const ids=Array.isArray(top4Store[k])?top4Store[k].map(String):[];
   if(!ids.length)return;
@@ -1255,18 +1285,14 @@ function top4StreakInfo(){
   else if(recs.some(r=>!r))return;
   else if(recs.every(r=>r.result==="green"))st="green";
   else st="pending";
-  days.push({k,st,n:ids.length,g:recs.filter(r=>r&&r.result==="green").length});
-  if(st==="red")cur=0;
-  else if(st==="green"){cur++;if(cur>best)best=cur}
+  days.push({k,st,n:ids.length,g:recs.filter(r=>r&&r.result==="green").length})
  });
- return{cur,best,days}
+ return streakCalc(days)
 }
 function updateTop4Streak(){
  const el=$("#top4Streak");if(!el)return;
  if(!top4Only||selected==="dupla"){el.style.display="none";return}
- const info=top4StreakInfo(),last=info.days.slice(-7).reverse();
- const chip=d=>'<div class="streak-day '+(d.st==="green"?"g":d.st==="red"?"r":"")+'"><div class="muted" style="margin:0">'+fmtKey(d.k).slice(0,5)+'</div><div>'+(d.st==="green"?"✅":d.st==="red"?"❌":"⏳")+'</div><div class="muted" style="margin:0">'+d.g+'/'+d.n+'</div></div>';
- el.innerHTML='<div class="panel"><h3 style="margin-bottom:0">🔥 Sequência do Top 4</h3><div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>SEQUÊNCIA ATUAL</small><strong class="'+(info.cur>0?"green":"")+'">'+info.cur+' dia'+(info.cur===1?"":"s")+'</strong></div><div class="dupla-stat"><small>RECORDE</small><strong>'+info.best+' dia'+(info.best===1?"":"s")+'</strong></div></div>'+(last.length?'<div class="streak-days">'+last.map(chip).join("")+'</div>':'<div class="market-note" style="margin-top:0">Ainda não há dias do Top 4 gravados.</div>')+'<div class="market-note">Cada dia só soma quando todos os jogos do Top 4 dão green. Se um único jogo der red, a sequência reinicia em 0. Dias ainda em aberto não somam nem quebram a sequência.</div></div>';
+ el.innerHTML=streakHTML("🔥 Sequência do Top 4",top4StreakInfo(),"Cada dia só soma quando todos os jogos do Top 4 dão green. Se um único jogo der red, a sequência reinicia em 0. Dias ainda em aberto não somam nem quebram a sequência.");
  el.style.display="block"
 }
 
@@ -1416,7 +1442,7 @@ async function load(){
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false}
 }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
-function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav")alvEnsure()}
+function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvStreak();alvEnsure()}}
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
 $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
@@ -1772,6 +1798,7 @@ renderBank();
 renderDayHistory();
 renderBackupInfo();
 renderLive();
+updateAlvStreak();
 load();
 backupReminder();
 setTimeout(()=>{resolveMultiplas();resolveDayPicks(true)},4000);
