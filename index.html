@@ -142,6 +142,10 @@ body.on-radar #dayBar.has{display:block}
 #dayBar .dayscore{font-size:24px;font-weight:bold;margin-top:2px}
 #dayBar .daydet{font-size:11px;color:var(--mu);text-align:right;line-height:1.6}
 #dayBar .daynote{font-size:10px;color:var(--dim);margin-top:5px;padding-left:2px}
+#top4Streak{margin:10px 0}
+.streak-days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.streak-day{background:var(--c1);border:1px solid var(--b1);border-radius:8px;padding:6px 8px;font-size:11px;text-align:center;min-width:52px}
+.streak-day.g{border-color:var(--gbd)}.streak-day.r{border-color:#b63d4a}
 @media(max-width:600px){
  header{padding-top:18px}
  .matches{grid-template-columns:1fr}
@@ -172,6 +176,7 @@ body.on-radar #dayBar.has{display:block}
  </div>
  <div class="section"><h3 id="title">Partidas</h3><span class="muted" id="count"></span></div>
  <div id="sourceLabel" class="source">Fonte: ESPN</div>
+ <div id="top4Streak" style="display:none"></div>
  <div id="matches"><div class="loading">Carregando partidas...</div></div>
  <div id="duplaHistorySection" style="display:none">
   <div class="section"><h3 id="duplaHistTitle">📊 Histórico das múltiplas</h3></div>
@@ -361,7 +366,7 @@ function checkGoals(){
 function updateAlertBtn(){const b=$("#alertBtn");b.textContent="🔔 Avisos de gol: "+(settings.goalAlert?"ON":"OFF");b.classList.toggle("active",!!settings.goalAlert)}
 $("#alertBtn").onclick=()=>{settings.goalAlert=!settings.goalAlert;store("radarSettings",settings);updateAlertBtn();if(settings.goalAlert){unlockAudio();beep();toast("🔔 Avisos ativados! Deixe o app aberto. "+(favs.length?"Só dos times favoritos (★).":"De todos os jogos ao vivo."),5500)}};
 $("#liveBtn").onclick=()=>{onlyLive=!onlyLive;$("#liveBtn").classList.toggle("active",onlyLive);if(selected!=="dupla"&&!loading)renderGames(lastFailed)};
-$("#favBtn").onclick=()=>{top4Only=!top4Only;$("#favBtn").classList.toggle("active",top4Only);if(selected!=="dupla"&&!loading)renderGames(lastFailed)};
+$("#favBtn").onclick=()=>{top4Only=!top4Only;$("#favBtn").classList.toggle("active",top4Only);updateTop4Streak();if(selected!=="dupla"&&!loading)renderGames(lastFailed)};
 $("#search").oninput=e=>{searchText=e.target.value;if(selected!=="dupla"&&!loading)renderGames(lastFailed)};
 
 /* DATAS E PARSE */
@@ -1233,6 +1238,38 @@ function top4Ids(){
  })().finally(()=>{top4P=null});
  return top4P
 }
+
+/* SEQUÊNCIA DE DIAS DO TOP 4
+   Um dia só conta como GREEN quando TODOS os jogos do Top 4 daquele dia deram green.
+   Se qualquer jogo do Top 4 der red, a sequência volta para 0 (o dia vira RED).
+   Dias com jogos ainda em aberto (sem nenhum red) e dias sem Top 4 não somam nem quebram a sequência. */
+function top4StreakInfo(){
+ const todayK=dateKey(),keys=Object.keys(top4Store).filter(k=>k<=todayK).sort();
+ let cur=0,best=0;const days=[];
+ keys.forEach(k=>{
+  const ids=Array.isArray(top4Store[k])?top4Store[k].map(String):[];
+  if(!ids.length)return;
+  const recs=ids.map(id=>dayPicks[id]);
+  let st;
+  if(recs.some(r=>r&&r.result==="red"))st="red";
+  else if(recs.some(r=>!r))return;
+  else if(recs.every(r=>r.result==="green"))st="green";
+  else st="pending";
+  days.push({k,st,n:ids.length,g:recs.filter(r=>r&&r.result==="green").length});
+  if(st==="red")cur=0;
+  else if(st==="green"){cur++;if(cur>best)best=cur}
+ });
+ return{cur,best,days}
+}
+function updateTop4Streak(){
+ const el=$("#top4Streak");if(!el)return;
+ if(!top4Only||selected==="dupla"){el.style.display="none";return}
+ const info=top4StreakInfo(),last=info.days.slice(-7).reverse();
+ const chip=d=>'<div class="streak-day '+(d.st==="green"?"g":d.st==="red"?"r":"")+'"><div class="muted" style="margin:0">'+fmtKey(d.k).slice(0,5)+'</div><div>'+(d.st==="green"?"✅":d.st==="red"?"❌":"⏳")+'</div><div class="muted" style="margin:0">'+d.g+'/'+d.n+'</div></div>';
+ el.innerHTML='<div class="panel"><h3 style="margin-bottom:0">🔥 Sequência do Top 4</h3><div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>SEQUÊNCIA ATUAL</small><strong class="'+(info.cur>0?"green":"")+'">'+info.cur+' dia'+(info.cur===1?"":"s")+'</strong></div><div class="dupla-stat"><small>RECORDE</small><strong>'+info.best+' dia'+(info.best===1?"":"s")+'</strong></div></div>'+(last.length?'<div class="streak-days">'+last.map(chip).join("")+'</div>':'<div class="market-note" style="margin-top:0">Ainda não há dias do Top 4 gravados.</div>')+'<div class="market-note">Cada dia só soma quando todos os jogos do Top 4 dão green. Se um único jogo der red, a sequência reinicia em 0. Dias ainda em aberto não somam nem quebram a sequência.</div></div>';
+ el.style.display="block"
+}
+
 async function renderTop4(){
  const box=$("#matches"),tk=++top4Token,dk=dateKey(offsetDay());
  if(!Array.isArray(top4Store[dk])||!top4Store[dk].length)box.innerHTML='<div class="loading">Analisando os jogos do dia...</div>';
@@ -1241,6 +1278,7 @@ async function renderTop4(){
  if(tk!==top4Token||!top4Only||dateKey(offsetDay())!==dk)return;
  const found=ids.map(id=>{const g=games.find(x=>String(x.id)===String(id));return g?{g,rec:dayPicks[String(g.id)]}:null}).filter(Boolean).sort((a,b)=>Number(b.rec?.prob||0)-Number(a.rec?.prob||0));
  $("#count").textContent=found.length+" de "+TOP4_MAX+" jogo(s)";
+ updateTop4Streak();
  if(!found.length){box.innerHTML='<div class="empty">Nenhum jogo com palpite de '+TOP4_MIN+'% ou mais nesta data'+(selected==="all"?".":".<br>Escolha a aba \"Todas\" para o app procurar em todas as competições.")+'<br>Toque em "🔥 Top 4 · 80%+" de novo para voltar a ver todos os jogos.</div>';return}
  box.innerHTML='<div class="matches">'+found.map(({g,rec})=>'<div><div class="pick-tag">🎯 '+(rec?safe(keyLabel(rec.key,g.home,g.away))+' · '+Math.round(rec.prob)+'%':'Melhor palpite')+'</div>'+matchHTML(g)+'</div>').join("")+'</div><div class="market-note">Lista fixa do dia: os jogos escolhidos não saem. Se sobrar vaga, outro jogo com '+TOP4_MIN+'% ou mais que ainda não começou pode entrar, até o máximo de '+TOP4_MAX+'. O palpite é o mercado mais provável do jogo (chance dupla, mais de 1,5 ou menos de 3,5 gols). Copas e competições com mau desempenho no seu histórico ficam de fora.</div>';
  bindMatchCards(box,found.map(x=>x.g))
@@ -1248,6 +1286,7 @@ async function renderTop4(){
 function renderGames(failed=0){
  lastFailed=failed;
  $("#filters").style.display="flex";
+ updateTop4Streak();
  const list=visibleGames();
  $("#title").textContent=top4Only?"🔥 Top 4 do dia · melhor palpite 80%+":selected==="all"?"Partidas de todas as competições":competitions.find(c=>c.id===selected)?.name||"Partidas";
  $("#count").textContent=(list.length===games.length?games.length:list.length+" de "+games.length)+" jogo(s)";
@@ -1291,7 +1330,7 @@ async function updateDayBar(){
   if(rec.result==="pending"&&x.completed){const hs=getScore(x.hs),as=getScore(x.as);if(Number.isFinite(hs)&&Number.isFinite(as)){rec.result=evalLeg(rec.key,hs,as);rec.score=hs+" x "+as;changed=true}}
   if(rec.result==="green")g++;else if(rec.result==="red")r++;else p++
  });
- if(changed){savePicksSoon();renderDayHistory()}
+ if(changed){savePicksSoon();renderDayHistory();updateTop4Streak()}
  const total=g+r+p;
  if(!total){el.classList.remove("has");return}
  const dayName=day==="today"?"HOJE":day==="tomorrow"?"AMANHÃ":"ONTEM",
@@ -1348,7 +1387,7 @@ async function resolveDayPicks(force){
    }catch(e){}
   }
  }finally{resolvingPicks=false}
- if(changed){saveDayPicksNow();renderDayHistory();updateDayBar()}
+ if(changed){saveDayPicksNow();renderDayHistory();updateDayBar();updateTop4Streak()}
 }
 
 /* COMPETIÇÕES COM JOGO (usadas pela página Ao Vivo para consultar menos ligas) */
