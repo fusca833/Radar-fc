@@ -4,10 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08111f">
+<meta name="description" content="Radar FC: futebol e basquete com jogos ao vivo, tips e análises.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Radar FC">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" id="touchIcon" href="">
 <title>Radar FC</title>
 <style>
@@ -187,19 +190,20 @@ body.on-radar #dayBar.has{display:block}
  <footer>Dados esportivos fornecidos pela ESPN e SportScore.<br>Estatísticas dependem da disponibilidade da fonte.<br>Atualização automática a cada 15 segundos com jogos ao vivo (60 segundos sem jogos ao vivo).<br><a href="https://sportscore.com" target="_blank" rel="noopener" style="color:var(--mu)">Powered by SportScore</a></footer>
 </section>
 <section class="page" id="live">
- <div class="hero"><h2>📡 Ao Vivo · Futebol</h2><p>Chance de gols, escanteios, cartões e chutes no alvo nos jogos de futebol que estão rolando agora. Atualiza sozinho a cada 20 segundos.</p></div>
+ <div class="hero"><h2 id="liveHeroTitle">📡 Ao Vivo · Futebol</h2><p id="liveHeroText">Chance de gols, escanteios, cartões e chutes no alvo nos jogos de futebol que estão rolando agora. Atualiza sozinho a cada 20 segundos.</p></div>
+ <div class="mode-switch" id="liveSportSwitch" style="grid-template-columns:1fr 1fr"><button data-lsport="football" class="active">⚽ Futebol</button><button data-lsport="basketball">🏀 Basquete</button></div>
  <div class="panel">
   <button class="full" id="liveAlertBtn">🔔 Avisar probabilidades altas: OFF</button>
   <label style="display:block;margin-top:12px">Avisar quando a chance for de pelo menos</label>
   <select id="liveThr"><option value="65">65%</option><option value="70">70%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option></select>
   <label style="display:block">Competição</label>
   <select id="liveComp"></select>
-  <div class="market-note">Os avisos valem só para os jogos filtrados aqui. No máximo 1 aviso por jogo a cada 5 minutos.</div>
+  <div class="market-note">Os avisos valem só para os jogos filtrados aqui, no esporte escolhido acima. No máximo 1 aviso por jogo a cada 5 minutos.</div>
   <div class="market-note" id="liveStamp" style="margin-top:6px">Buscando jogos ao vivo...</div>
  </div>
  <div class="section"><h3>Jogos ao vivo</h3><span class="muted" id="liveCount"></span></div>
  <div id="liveList"><div class="loading">Buscando jogos ao vivo...</div></div>
- <footer>Probabilidades estimadas com base no placar, nas estatísticas e no minuto atuais da partida, usando uma média típica do futebol como referência. É uma estimativa simples, sem garantia de resultado. Para o aviso funcionar, deixe o app aberto.</footer>
+ <footer>Probabilidades estimadas com base no placar, nas estatísticas e no tempo de jogo atuais, usando médias típicas de cada esporte como referência. É uma estimativa simples, sem garantia de resultado. Para o aviso funcionar, deixe o app aberto.</footer>
 </section>
 <section class="page" id="alav">
  <div class="hero"><h2>🚀 Alavancagem</h2><p>O app escolhe sozinho os 2 jogos com as maiores probabilidades de green do dia, no futebol ou no basquete (escolha abaixo), usando só times com histórico completo. Depois você simula quanto a banca vira reinvestindo a cada acerto.</p></div>
@@ -289,8 +293,8 @@ body.on-radar #dayBar.has{display:block}
   <button class="full" id="bkRestore">♻️ Restaurar backup</button>
  </div>
  <div class="panel" id="installPanel" style="margin-top:12px">
-  <h3>📲 Instalar no iPhone</h3>
-  <p class="muted" style="line-height:1.8;margin:0">Abra este site no <strong>Safari</strong>, toque no botão <strong>Compartilhar</strong> (quadrado com seta) e depois em <strong>Adicionar à Tela de Início</strong>. O Radar FC vai abrir em tela cheia, como um app.</p>
+  <h3>📲 Instalar como app</h3>
+  <p class="muted" style="line-height:1.8;margin:0"><strong>iPhone:</strong> abra este site no <strong>Safari</strong>, toque no botão <strong>Compartilhar</strong> (quadrado com seta) e depois em <strong>Adicionar à Tela de Início</strong>. <strong>Android:</strong> no Chrome, toque no menu ⋮ e em <strong>Instalar app</strong>. O Radar FC abre em tela cheia, como um app.</p>
  </div>
  <footer>Seus registros ficam salvos neste navegador.</footer>
 </section>
@@ -309,7 +313,7 @@ const FB_COMPS=[
  {id:"cdr",name:"Copa del Rey",path:"esp.copa_del_rey"},{id:"coppa",name:"Coppa Italia",path:"ita.coppa_italia"},{id:"dfb",name:"DFB Pokal",path:"ger.dfb_pokal"},
  {id:"sco",name:"Escócia",path:"sco.1"},{id:"bel",name:"Bélgica",path:"bel.1"},{id:"uecl",name:"Conference League",path:"uefa.europa.conf"}
 ];
-/* BASQUETE: o prefixo "bb:" no path indica basquete (ESPN: sports/basketball/...). As NCAA não entram na aba "Todas" nem na Alavancagem (têm centenas de jogos). */
+/* BASQUETE: o prefixo "bb:" no path indica basquete (ESPN: sports/basketball/...). As NCAA não entram na aba "Todas", na Alavancagem nem no Ao Vivo "Todas" (têm centenas de jogos). */
 const BB_COMPS=[
  {id:"all",name:"Todas",path:null},
  {id:"nba",name:"NBA",path:"bb:nba"},
@@ -568,7 +572,13 @@ function aiAnalysisBB(g,h,a,p){
   if(V.length>=3){const wv=V.filter(x=>x.scored>x.conceded).length;out.push((isH?"Em casa, ":"Fora de casa, ")+name+" fez "+wv+"V "+(V.length-wv)+"D nos últimos "+V.length+" jogos nesse mando, com média de "+f1(avg(V,x=>x.scored+x.conceded))+" pontos totais.")}
  });
  if(h.length&&a.length)out.push("A média de pontos totais nos jogos recentes foi "+f1(avg(h,x=>x.scored+x.conceded))+" para "+g.home+" e "+f1(avg(a,x=>x.scored+x.conceded))+" para "+g.away+".");
- if(p&&p.sport==="bb")out.push("Pelo modelo, o placar esperado é "+g.home+" "+Math.round(p.lH)+" x "+Math.round(p.lA)+" "+g.away+" (total de cerca de "+Math.round(p.eT)+" pontos).");
+ if(p&&p.sport==="bb"){
+  out.push("Pelo modelo, o placar esperado é "+g.home+" "+Math.round(p.lH)+" x "+Math.round(p.lA)+" "+g.away+" (total de cerca de "+Math.round(p.eT)+" pontos).");
+  if(p.rest)[[g.home,p.rest.h],[g.away,p.rest.a]].forEach(([name,hr])=>{
+   if(hr!==null&&hr<36)out.push("⚠️ "+name+" joga em back-to-back (jogou ontem): o modelo desconta cerca de 1,6 ponto do time por causa do cansaço.");
+   else if(hr!==null&&hr>=84)out.push(name+" chega descansado (último jogo há cerca de "+Math.round(hr/24)+" dias): o modelo soma cerca de 0,5 ponto.")
+  })
+ }
  return out
 }
 
@@ -689,8 +699,9 @@ function dcText(p,g){return p.dcKey==="1x"?safe(g.home)+" ou empate":p.dcKey==="
 /* PROBABILIDADES · BASQUETE
    1) pontos esperados de cada time: média ponderada (jogos recentes valem mais, mando pesado separado) dos pontos feitos
       pelo time e dos pontos sofridos pelo adversário, ajustados pela força dos adversários e puxados 15% para a média dos jogos analisados
-   2) a incerteza (desvio do total e da diferença) mistura a variação real dos jogos dos dois times com um valor típico da liga
-   3) vencedor, total de pontos e handicap saem de uma distribuição normal em torno do total e da diferença esperados. */
+   2) descanso: quem joga em back-to-back (jogou ontem) perde cerca de 1,6 ponto; quem descansou 3+ dias ganha cerca de 0,5
+   3) a incerteza (desvio do total e da diferença) mistura a variação real dos jogos dos dois times com um valor típico da liga
+   4) vencedor, total de pontos e handicap saem de uma distribuição normal em torno do total e da diferença esperados. */
 function nCdf(z){const t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p}
 function wvar(list,fn){
  let s=0,t=0;list.forEach((x,i)=>{const w=Math.pow(0.9,i);t+=w;s+=w*fn(x)});
@@ -698,19 +709,30 @@ function wvar(list,fn){
  return t?v/t:0
 }
 function adjPts(x,path){const m=strengthMaps.get(path)||EMPTY_MAP,s=m.get(String(x.opponentId))||1,r=1+(s-1)*0.12;return{sc:x.scored*r,co:x.conceded/r}}
-function calcProbsBB(h,a,path){
+/* descanso: horas entre o último jogo (lista do mais novo para o mais antigo) e a partida */
+function restHours(list,date){
+ if(!list||!list.length||!date)return null;
+ const t=new Date(date).getTime(),l=new Date(list[0].date).getTime();
+ if(!Number.isFinite(t)||!Number.isFinite(l)||t<=l)return null;
+ return(t-l)/3600000
+}
+function restAdj(hrs){if(hrs===null)return 0;if(hrs<36)return-1.6;if(hrs>=84)return 0.5;return 0}
+function restText(hrs){if(hrs===null)return"sem dado de descanso";if(hrs<36)return"jogou ontem (back-to-back)";return"último jogo há cerca de "+Math.round(hrs/24)+" dias"}
+function calcProbsBB(h,a,path,date){
  if(h.length<MIN_SAMPLE||a.length<MIN_SAMPLE)return null;
  const ag=x=>adjPts(x,path);
  let lH=(wavg(h,x=>ag(x).sc,true)+wavg(a,x=>ag(x).co,false))/2;
  let lA=(wavg(a,x=>ag(x).sc,false)+wavg(h,x=>ag(x).co,true))/2;
  const all=h.concat(a),base=all.reduce((s,x)=>s+x.scored+x.conceded,0)/(2*all.length);
  lH=0.85*lH+0.15*base;lA=0.85*lA+0.15*base;
+ const rH=restHours(h,date),rA=restHours(a,date),adjH=restAdj(rH),adjA=restAdj(rA);
+ lH+=adjH;lA+=adjA;
  const eT=lH+lA,eM=(lH-lA)*0.9;
  const sT0=0.083*eT+1,sM0=Math.max(10.5,0.052*eT);
  const vT=(wvar(h,x=>x.scored+x.conceded)+wvar(a,x=>x.scored+x.conceded))/2,vM=(wvar(h,x=>x.scored-x.conceded)+wvar(a,x=>x.scored-x.conceded))/2;
  const sT=Math.sqrt(0.5*vT+0.5*sT0*sT0),sM=Math.sqrt(0.5*vM+0.5*sM0*sM0);
  const pH=nCdf(eM/sM)*100;
- return{sport:"bb",pH,pA:100-pH,eT,eM,lH,lA,sT,sM}
+ return{sport:"bb",pH,pA:100-pH,eT,eM,lH,lA,sT,sM,rest:{h:rH,a:rA,adjH,adjA}}
 }
 const fmtLine=n=>String(n).replace(".",",");
 const bbOver=(p,L)=>100*(1-nCdf((L-p.eT)/p.sT));
@@ -729,7 +751,7 @@ function legCandidatesBB(p,g){
 }
 /* melhor palpite do jogo: futebol = mercado mais provável entre chance dupla, mais de 1,5 e menos de 3,5 gols; basquete = mais provável entre vencedor, total de pontos e handicap (já com o ajuste do aprendizado) */
 function bestLeg(p,g){const c=p.sport==="bb"?legCandidatesBB(p,g):legCandidates(p,g).filter(x=>x.m!=="win");return c.sort((x,y)=>y.prob-x.prob)[0]}
-function calcAny(g,h,a){return isBB(g.path)?calcProbsBB(h,a,g.path):calcProbs(h,a,g.path)}
+function calcAny(g,h,a){return isBB(g.path)?calcProbsBB(h,a,g.path,g.date):calcProbs(h,a,g.path)}
 /* CARD DO JOGO: mostra só 1 tip (o melhor palpite do jogo) + botão de compartilhar como imagem */
 function probLineHTML(p,g,res,rec){
  const pk=rec?`🎯 Tip: <b>${safe(keyLabel(rec.key,g.home,g.away))} · ${Math.round(rec.prob)}%</b>`:"";
@@ -766,14 +788,16 @@ function renderDetailTabs(){
  if(p&&p.sport==="bb"){
   const bp=bestLeg(p,g),fav=p.pH>=p.pA?g.home:g.away,favP=Math.max(p.pH,p.pA);
   let rs=null;if(g.completed){const hs=getScore(g.hs),as=getScore(g.as);if(Number.isFinite(hs)&&Number.isFinite(as))rs=evalLeg(bp.key,hs,as)}
-  shareInfo={home:g.home,away:g.away,league:g.league,date:g.date,label:keyLabel(bp.key,g.home,g.away),prob:bp.prob,result:rs,score:rs?g.hs+" x "+g.as:"",emoji:"🏀"};
+  shareInfo={home:g.home,away:g.away,league:g.league,date:g.date,key:bp.key,id:g.id,label:keyLabel(bp.key,g.home,g.away),prob:bp.prob,result:rs,score:rs?g.hs+" x "+g.as:"",emoji:"🏀"};
   const step=Math.max(2,Math.round(p.eT*0.026)),tl=[-2,-1,0,1,2].map(i=>Math.floor(p.eT+i*step)+0.5),hk=[2.5,5.5,8.5,11.5,14.5];
+  const sgn=v=>(v>0?"+":"")+v.toFixed(1).replace(".",","),rest=p.rest;
   marketHTML=`
   <div class="market-data">
    <h3>🏀 Mercado de Probabilidades</h3>
    <div class="market-team"><strong>🏆 Mais chances de ganhar</strong><div style="font-size:14px;font-weight:bold" class="green">${safe(fav)} (${Math.round(favP)}%)</div>
     <div class="market-note" style="margin-top:6px">⭐ Melhor palpite: <strong>${safe(keyLabel(bp.key,g.home,g.away))}</strong> (${Math.round(bp.prob)}%${Math.abs(bp.raw-bp.prob)>=1?" · modelo "+Math.round(bp.raw)+"%":""})</div>
     <div class="market-note" style="margin-top:4px">Placar esperado: ${safe(g.home)} ${Math.round(p.lH)} x ${Math.round(p.lA)} ${safe(g.away)} · total ≈ ${Math.round(p.eT)} pontos</div>
+    <div class="market-note" style="margin-top:4px">😴 Descanso: ${safe(g.home)} ${restText(rest.h)} · ${safe(g.away)} ${restText(rest.a)}${(rest.adjH||rest.adjA)?" (ajuste no modelo: casa "+sgn(rest.adjH)+" pts, fora "+sgn(rest.adjA)+" pts)":""}</div>
     <button class="full shbtn" id="shareBestTip">📤 Compartilhar melhor palpite como imagem</button></div>
    <div class="market-team"><strong>Vencedor</strong><div class="market-grid" style="grid-template-columns:repeat(2,1fr)">
     ${item(safe(g.home),p.pH,p.pH>=p.pA)}${item(safe(g.away),p.pA,p.pA>p.pH)}</div></div>
@@ -782,13 +806,13 @@ function renderDetailTabs(){
    <div class="market-team"><strong>Handicap (ganhar ou perder por menos do que a linha)</strong><div class="tbl-wrap"><table class="tbl c"><tr><th>Linha</th><th>Casa +</th><th>Fora +</th></tr>
     ${hk.map(k=>`<tr><td>${fmtLine(k)}</td><td>${Math.round(bbHcapH(p,k))}%</td><td>${Math.round(bbHcapA(p,k))}%</td></tr>`).join("")}</table></div>
     <div class="market-note">Casa = ${safe(g.home)} · Fora = ${safe(g.away)}</div></div>
-   <div class="market-note">Estimativa que combina os pontos feitos e sofridos nos últimos jogos de cada time (${cut(hAll).length} e ${cut(aAll).length} jogos, até ${HIST_N} de cada), dando mais peso aos jogos recentes, avaliando o mandante em casa e o visitante fora (quando há jogos suficientes) e ajustando pela força dos adversários. A incerteza mistura a variação real dos jogos dos times com um valor típico da liga. As linhas de pontos e de handicap do "melhor palpite" são linhas alternativas calculadas pelo modelo, não são as linhas de nenhuma casa de apostas: compare com a linha real antes de apostar. O "melhor palpite" recebe o ajuste do aprendizado do app. Não considera lesões, descanso nem escalações. Não é garantia de resultado.</div>
+   <div class="market-note">Estimativa que combina os pontos feitos e sofridos nos últimos jogos de cada time (${cut(hAll).length} e ${cut(aAll).length} jogos, até ${HIST_N} de cada), dando mais peso aos jogos recentes, avaliando o mandante em casa e o visitante fora (quando há jogos suficientes), ajustando pela força dos adversários e pelo descanso (back-to-back desconta cerca de 1,6 ponto; 3 dias ou mais de descanso soma cerca de 0,5). A incerteza mistura a variação real dos jogos dos times com um valor típico da liga. As linhas de pontos e de handicap do "melhor palpite" são linhas alternativas calculadas pelo modelo, não são as linhas de nenhuma casa de apostas: compare com a linha real antes de apostar. O "melhor palpite" recebe o ajuste do aprendizado do app. Não considera lesões nem escalações. Não é garantia de resultado.</div>
   </div>`;
  }else if(p){
   const favText=Math.abs(p.pH-p.pA)<5?"Jogo equilibrado":safe(p.pH>p.pA?g.home:g.away)+" tem mais chances de vencer";
   const maxR=Math.max(p.pH,p.pD,p.pA),bp=bestLeg(p,g);
   let rs=null;if(g.completed){const hs=getScore(g.hs),as=getScore(g.as);if(Number.isFinite(hs)&&Number.isFinite(as))rs=evalLeg(bp.key,hs,as)}
-  shareInfo={home:g.home,away:g.away,league:g.league,date:g.date,label:keyLabel(bp.key,g.home,g.away),prob:bp.prob,result:rs,score:rs?g.hs+" x "+g.as:"",emoji:"⚽"};
+  shareInfo={home:g.home,away:g.away,league:g.league,date:g.date,key:bp.key,id:g.id,label:keyLabel(bp.key,g.home,g.away),prob:bp.prob,result:rs,score:rs?g.hs+" x "+g.as:"",emoji:"⚽"};
   marketHTML=`
   <div class="market-data">
    <h3>🎯 Mercado de Probabilidades</h3>
@@ -1082,53 +1106,85 @@ function copyText(t){
  return(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t).then(()=>true):Promise.reject()).then(()=>{toast("📋 Copiado!",2000);return true}).catch(()=>{toast("Não foi possível copiar.",3000);return false})
 }
 
-/* COMPARTILHAR TIP COMO IMAGEM (gera um PNG na hora e abre o compartilhar do celular; se não der, baixa a imagem) */
-function wrapLines(ctx,text,maxW){
- const words=String(text||"").split(" "),lines=[];let cur="";
- words.forEach(w=>{const t=cur?cur+" "+w:w;if(cur&&ctx.measureText(t).width>maxW){lines.push(cur);cur=w}else cur=t});
- if(cur)lines.push(cur);return lines.length?lines:[""]
-}
+/* COMPARTILHAR COMO IMAGEM: bilhete estilo aposta (tip simples, múltipla ou alavancagem). Gera um PNG na hora e abre o compartilhar do celular; se não der, baixa a imagem. */
 function rrect(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
 function dataURLtoBlob(u){const p=u.split(","),mime=(p[0].match(/:(.*?);/)||[])[1]||"image/png",bin=atob(p[1]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime})}
-function shareTipImage(o){
+function fmtShort(v){const d=new Date(v);if(Number.isNaN(d.getTime()))return"";return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+" • "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function mktTitle(k){k=String(k||"");if(k.startsWith("dc"))return"Chance dupla";if(k==="o15"||k==="u35")return"Total de gols";if(k.startsWith("bov")||k.startsWith("bun"))return"Total de pontos";if(k.startsWith("bh"))return"Handicap";return"Vencedor da partida"}
+function fitFont(ctx,txt,maxW,size,min,weight,F){let s=size;const f=n=>(weight?weight+" ":"")+n+"px "+F;while(s>min){ctx.font=f(s);if(ctx.measureText(txt).width<=maxW)break;s-=2}ctx.font=f(s);return s}
+function shareCanvas(c,name,title){
+ const blob=dataURLtoBlob(c.toDataURL("image/png"));
+ let file=null;try{file=new File([blob],name,{type:"image/png"})}catch(e){}
+ if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title}).catch(()=>{});return}
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);toast("🖼 Imagem gerada e salva",2500)
+}
+function shareTicketImage(t){
  try{
-  const W=1080,F='-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif',m=document.createElement("canvas").getContext("2d");
-  m.font="bold 58px "+F;
-  const hl=wrapLines(m,o.home,880).slice(0,2),al=wrapLines(m,o.away,880).slice(0,2);
-  m.font="bold 60px "+F;
-  const tl=wrapLines(m,o.label,860).slice(0,3),dt=o.date?formatDate(o.date):"";
-  const cardTop=200,yLeague=cardTop+68,y1=yLeague+88,homeY=hl.map((_,i)=>y1+i*68),yX=homeY[homeY.length-1]+66,y2=yX+78,awayY=al.map((_,i)=>y2+i*68),yDate=awayY[awayY.length-1]+74,cardBottom=yDate+48;
-  const tipTop=cardBottom+44,yTag=tipTop+70,tipY=tl.map((_,i)=>yTag+78+i*72),yPct=tipY[tipY.length-1]+176,ySub=yPct+56,yRes=ySub+72,tipBottom=(o.result?yRes:ySub)+48,yFoot=tipBottom+84,H=yFoot+128;
+  const W=1080,F='-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif',legs=t.legs||[],n=Math.max(1,legs.length);
+  const cardX=54,cardW=972,cardY=190,headH=140,legH=318,footH=250,stripH=92,cardH=headH+n*legH+footH+stripH,H=cardY+cardH+210;
   const c=document.createElement("canvas");c.width=W;c.height=H;
   const x=c.getContext("2d");if(!x){toast("Não foi possível gerar a imagem.",3000);return}
-  const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#0d1d2e");gr.addColorStop(1,"#08111f");x.fillStyle=gr;x.fillRect(0,0,W,H);
-  x.textAlign="center";x.textBaseline="alphabetic";
-  x.fillStyle="#65e3a7";x.font="bold 58px "+F;x.fillText((o.emoji||"⚽")+" RADAR FC",W/2,100);
-  x.fillStyle="#91a5bc";x.font="28px "+F;x.fillText("TIP DO JOGO",W/2,148);
-  rrect(x,60,cardTop,960,cardBottom-cardTop,36);x.fillStyle="#14263b";x.fill();x.strokeStyle="#29415c";x.lineWidth=3;x.stroke();
-  x.fillStyle="#91a5bc";x.font="32px "+F;x.fillText(o.league||"",W/2,yLeague,860);
-  x.fillStyle="#f2f6fc";x.font="bold 58px "+F;hl.forEach((t,i)=>x.fillText(t,W/2,homeY[i],900));
-  x.fillStyle="#91a5bc";x.font="bold 40px "+F;x.fillText("x",W/2,yX);
-  x.fillStyle="#f2f6fc";x.font="bold 58px "+F;al.forEach((t,i)=>x.fillText(t,W/2,awayY[i],900));
-  x.fillStyle="#91a5bc";x.font="30px "+F;x.fillText(dt,W/2,yDate,860);
-  rrect(x,60,tipTop,960,tipBottom-tipTop,36);x.fillStyle="#0d1d2e";x.fill();x.strokeStyle="#42d392";x.lineWidth=4;x.stroke();
-  x.fillStyle="#65e3a7";x.font="bold 36px "+F;x.fillText("🎯 TIP",W/2,yTag);
-  x.fillStyle="#f2f6fc";x.font="bold 60px "+F;tl.forEach((t,i)=>x.fillText(t,W/2,tipY[i],900));
-  x.fillStyle="#65e3a7";x.font="bold 150px "+F;x.fillText(Math.round(Number(o.prob)||0)+"%",W/2,yPct);
-  x.fillStyle="#91a5bc";x.font="28px "+F;x.fillText("probabilidade estimada pelo histórico",W/2,ySub,880);
-  if(o.result){x.fillStyle=o.result==="green"?"#65e3a7":"#ff9292";x.font="bold 44px "+F;x.fillText((o.result==="green"?"✅ GREEN":"❌ RED")+(o.score?" · "+o.score:""),W/2,yRes,880)}
-  x.fillStyle="#74879d";x.font="26px "+F;x.fillText("Estimativa baseada no histórico dos times. Sem garantia de resultado.",W/2,yFoot,980);x.fillText("Jogue com responsabilidade.",W/2,yFoot+40,980);
-  const blob=dataURLtoBlob(c.toDataURL("image/png")),name="radarfc-tip.png";
-  let file=null;try{file=new File([blob],name,{type:"image/png"})}catch(e){}
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:"Tip · Radar FC"}).catch(()=>{});return}
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),4000);toast("🖼 Imagem gerada e salva",2500)
+  const DK="#0b1426",GR="#6f7b8c",BL="#1a67d2",GN="#12a05c",RD="#d64545",LN="#e6eaf0";
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#1459b3");bg.addColorStop(1,"#0a1226");x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.textBaseline="alphabetic";x.textAlign="center";x.fillStyle="#fff";x.font="italic bold 80px "+F;x.fillText((t.emoji||"⚽")+" Radar FC",W/2,128);
+  x.save();x.shadowColor="rgba(0,0,0,.38)";x.shadowBlur=44;x.shadowOffsetY=16;rrect(x,cardX,cardY,cardW,cardH,46);x.fillStyle="#fff";x.fill();x.restore();
+  x.save();rrect(x,cardX,cardY,cardW,cardH,46);x.clip();
+  const L=cardX+42,R=cardX+cardW-42;
+  /* cabeçalho: título, número de jogos e selo */
+  const title=t.title||"Múltipla";
+  x.textAlign="left";x.fillStyle=DK;x.font="bold 56px "+F;x.fillText(title,L,cardY+90);
+  const tw=x.measureText(title).width;
+  x.beginPath();x.arc(L+tw+46,cardY+70,30,0,Math.PI*2);x.fillStyle=DK;x.fill();
+  x.fillStyle="#fff";x.font="bold 36px "+F;x.textAlign="center";x.fillText(String(legs.length),L+tw+46,cardY+83);
+  const st=t.status==="green"?"GREEN":t.status==="red"?"RED":"ABERTO",sc=t.status==="green"?GN:t.status==="red"?RD:DK;
+  x.font="bold 36px "+F;const bw=x.measureText(st).width+56;
+  rrect(x,R-bw,cardY+38,bw,66,16);x.lineWidth=4;x.strokeStyle=sc;x.stroke();
+  x.fillStyle=sc;x.textAlign="center";x.fillText(st,R-bw/2,cardY+84);
+  x.fillStyle=LN;x.fillRect(cardX,cardY+headH-2,cardW,3);
+  /* jogos */
+  legs.forEach((l,i)=>{
+   const y0=cardY+headH+i*legH,odd=l.prob>0?(100/l.prob).toFixed(2).replace(".",","):"—",teams=l.home+" x "+l.away,mk=mktTitle(l.key)+(l.league?" · "+l.league:"");
+   x.textAlign="right";x.fillStyle=DK;x.font="bold 52px "+F;x.fillText(odd,R,y0+84);
+   x.fillStyle=GR;x.font="26px "+F;x.fillText("odd justa",R,y0+122);
+   x.textAlign="left";x.fillStyle=DK;fitFont(x,teams,700,44,26,"bold",F);x.fillText(teams,L,y0+82,700);
+   x.fillStyle=GR;fitFont(x,mk,640,36,24,"",F);x.fillText(mk,L,y0+152,640);
+   x.fillStyle=BL;fitFont(x,l.label,880,50,28,"bold",F);x.fillText(l.label,L,y0+222,880);
+   x.fillStyle=GR;x.font="34px "+F;x.fillText(fmtShort(l.date),L,y0+284);
+   if(l.result==="green"||l.result==="red"){x.textAlign="right";x.fillStyle=l.result==="green"?GN:RD;x.font="bold 34px "+F;x.fillText((l.result==="green"?"GREEN":"RED")+(l.score?" · "+l.score:""),R,y0+284)}
+   x.fillStyle=LN;x.fillRect(cardX,y0+legH-2,cardW,3)
+  });
+  /* totais */
+  const fy=cardY+headH+n*legH,comb=legs.reduce((p,l)=>p*(Number(l.prob)||0)/100,1);
+  x.fillStyle="#f3f5f8";x.fillRect(cardX,fy,cardW,footH);
+  x.textAlign="left";x.fillStyle="#2a3342";x.font="42px "+F;x.fillText("Odd justa total",L,fy+84);x.fillText("Probabilidade combinada",L,fy+158);
+  x.textAlign="right";x.fillStyle=DK;x.font="bold 46px "+F;x.fillText(comb>0?(1/comb).toFixed(2).replace(".",","):"—",R,fy+84);
+  x.fillStyle=GN;x.fillText(Math.round(comb*100)+"%",R,fy+158);
+  x.textAlign="left";x.fillStyle=DK;x.font="bold 46px "+F;x.fillText("Resultado",L,fy+226);
+  x.textAlign="right";x.fillStyle=t.status==="green"?GN:t.status==="red"?RD:DK;x.fillText(t.status==="green"?"GREEN":t.status==="red"?"RED":"Em aberto",R,fy+226);
+  /* faixa final: data e ID */
+  const sy=fy+footH;x.fillStyle="#e9ecf0";x.fillRect(cardX,sy,cardW,stripH);
+  x.textAlign="left";x.fillStyle=GR;x.font="36px "+F;x.fillText(fmtShort(t.created||Date.now()),L,sy+58);
+  const idd=("0000000000"+String(t.id||"").replace(/\D/g,"")).slice(-10);
+  x.textAlign="right";x.fillText("ID: "+idd,R,sy+58);
+  x.restore();
+  /* fora do cartão */
+  const by=cardY+cardH+92;
+  x.textAlign="center";x.fillStyle="rgba(255,255,255,.78)";x.font="bold 44px "+F;x.fillText((location.host?location.host+location.pathname.replace(/\/$/,""):"Radar FC"),W/2,by,960);
+  x.fillStyle="rgba(255,255,255,.6)";x.font="26px "+F;x.fillText("Odd justa é só uma referência pela probabilidade estimada, não é a odd de nenhuma casa.",W/2,by+52,980);x.fillText("Sem garantia de resultado. Jogue com responsabilidade.",W/2,by+90,980);
+  shareCanvas(c,"radarfc-bilhete.png","Bilhete · Radar FC")
  }catch(e){toast("Não foi possível gerar a imagem.",3000)}
+}
+function shareTipImage(o){
+ shareTicketImage({title:"Simples",emoji:o.emoji,status:o.result==="green"?"green":o.result==="red"?"red":"pending",created:Date.now(),id:o.id,legs:[{home:o.home,away:o.away,league:o.league,key:o.key,label:o.label,date:o.date,prob:Number(o.prob)||0,result:o.result,score:o.score}]})
 }
 function shareCardTip(id){
  const rec=dayPicks[String(id)];
  if(!rec){toast("O palpite deste jogo ainda não foi calculado.",2500);return}
- shareTipImage({home:rec.home,away:rec.away,league:rec.league,date:rec.date,label:keyLabel(rec.key,rec.home,rec.away),prob:rec.prob,result:rec.result==="green"||rec.result==="red"?rec.result:null,score:rec.score||"",emoji:isBB(rec.path)?"🏀":"⚽"})
+ shareTipImage({home:rec.home,away:rec.away,league:rec.league,date:rec.date,key:rec.key,id:id,label:keyLabel(rec.key,rec.home,rec.away),prob:rec.prob,result:rec.result==="green"||rec.result==="red"?rec.result:null,score:rec.score||"",emoji:isBB(rec.path)?"🏀":"⚽"})
+}
+function shareMultiImage(m,key){
+ shareTicketImage({title:m.level==="lev"?"Alavancagem":m.legs.length>1?"Múltipla":"Simples",emoji:m.sp==="bb"?"🏀":"⚽",status:multiStatus(m),created:m.created||Date.now(),id:String(m.created||key),legs:m.legs.map(l=>({home:l.home,away:l.away,league:l.league,key:l.key,label:l.label,date:l.date,prob:l.prob,result:l.result,score:l.score}))})
 }
 
 function multiHTML(m){
@@ -1139,8 +1195,9 @@ function multiHTML(m){
  ${m.legs.map((l,i)=>`<div class="dupla-record"><strong>${safe(l.home)} x ${safe(l.away)}</strong><br><span class="muted">${safe(l.league)} · ${safe(formatDate(l.date))}</span><br>🎯 ${safe(l.label)} · <strong>${Math.round(l.prob)}%</strong>${l.raw!==undefined&&Math.abs(l.raw-l.prob)>=1?` <span class="muted">(modelo ${Math.round(l.raw)}%)</span>`:""} · odd justa ${(100/l.prob).toFixed(2).replace(".",",")}${l.score?" · placar "+safe(l.score):""} ${tag[l.result]}${l.result==="pending"?`<br><button class="legbtn" data-swap="${i}">🔄 Trocar jogo</button>`:""}</div>`).join("")}
  <div style="background:var(--c3);border:1px solid var(--b1);border-radius:12px;padding:12px;margin-top:10px"><label>💵 Odd da casa (opcional)</label><input id="multiOdd" type="text" inputmode="decimal" placeholder="Ex.: 3,20" value="${m.odd?String(m.odd).replace(".",","):""}"><div id="multiEV" class="market-note" style="margin-top:0">${evHTML(m)}</div></div>
  <button class="full" id="multiCopy" style="margin-top:10px">📋 Copiar ${m.legs.length>1?"múltipla":"simples"}</button>
+ <button class="full" id="multiShare" style="margin-top:8px">📤 Compartilhar imagem</button>
  <button class="full" id="multiBank" style="margin-top:8px">💰 Registrar na banca</button>
- <div class="market-note">${bb?'Probabilidades estimadas pelo retrospecto de pontos dos últimos jogos de cada time, com ajuste pela força dos adversários e correção pelo aprendizado do app. As linhas de pontos e de handicap são linhas alternativas calculadas pelo modelo, não são as linhas de nenhuma casa de apostas: compare com a linha real antes de apostar. A "odd justa" é só uma referência calculada pela probabilidade, não é a odd de nenhuma casa. Quanto mais jogos na múltipla, menor a chance de acertar todos. Não é garantia de resultado.':'Probabilidades estimadas pelo retrospecto dos últimos jogos de cada time combinado com um modelo de Poisson, com ajuste pela força dos adversários, encolhimento em direção à média da liga e correção pelo aprendizado do app. A "odd justa" é só uma referência calculada pela probabilidade, não é a odd de nenhuma casa de apostas. Quanto mais jogos na múltipla, menor a chance de acertar todos. Não é garantia de resultado.'}</div></div>`
+ <div class="market-note">${bb?'Probabilidades estimadas pelo retrospecto de pontos dos últimos jogos de cada time, com ajuste pela força dos adversários, pelo descanso e correção pelo aprendizado do app. As linhas de pontos e de handicap são linhas alternativas calculadas pelo modelo, não são as linhas de nenhuma casa de apostas: compare com a linha real antes de apostar. A "odd justa" é só uma referência calculada pela probabilidade, não é a odd de nenhuma casa. Quanto mais jogos na múltipla, menor a chance de acertar todos. Não é garantia de resultado.':'Probabilidades estimadas pelo retrospecto dos últimos jogos de cada time combinado com um modelo de Poisson, com ajuste pela força dos adversários, encolhimento em direção à média da liga e correção pelo aprendizado do app. A "odd justa" é só uma referência calculada pela probabilidade, não é a odd de nenhuma casa de apostas. Quanto mais jogos na múltipla, menor a chance de acertar todos. Não é garantia de resultado.'}</div></div>`
 }
 function renderMultiResult(){
  const el=$("#multiResult");if(!el)return;const key=multiKey(),m=multiplas[key];if(m)resolveFromGames(m);
@@ -1149,6 +1206,7 @@ function renderMultiResult(){
  el.innerHTML=m?multiHTML(m):emptyMsg;
  if(!m)return;
  const c=$("#multiCopy");if(c)c.onclick=()=>copyText(multiText(m,key));
+ const ms=$("#multiShare");if(ms)ms.onclick=()=>shareMultiImage(m,key);
  const mb=$("#multiBank");if(mb)mb.onclick=()=>{
   $("#bkName").value=(m.legs.length>1?"Múltipla ":"Simples ")+multiTitle(m)+" "+fmtKey(key).slice(0,5);
   $("#bkOdd").value=m.odd?String(m.odd).replace(".",","):"";
@@ -1271,6 +1329,7 @@ function alvHTML(m,key){
  <div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>PROBABILIDADE COMBINADA</small><strong class="green">${(comb*100).toFixed(0)}%</strong></div><div class="dupla-stat"><small>ODD JUSTA</small><strong>${odd}</strong></div></div>
  ${m.legs.map(l=>`<div class="dupla-record"><strong>${safe(l.home)} x ${safe(l.away)}</strong><br><span class="muted">${safe(l.league)} · ${safe(formatDate(l.date))}</span><br>🎯 ${safe(l.label)} · <strong>${Math.round(l.prob)}%</strong>${l.raw!==undefined&&Math.abs(l.raw-l.prob)>=1?` <span class="muted">(modelo ${Math.round(l.raw)}%)</span>`:""} · odd justa ${(100/l.prob).toFixed(2).replace(".",",")}${l.score?" · placar "+safe(l.score):""} ${tag[l.result]}</div>`).join("")}
  <button class="full" id="alvCopy" style="margin-top:10px">📋 Copiar os 2 jogos</button>
+ <button class="full" id="alvShare" style="margin-top:8px">📤 Compartilhar imagem</button>
  <button class="full" id="alvCalc" style="margin-top:8px">🧮 Usar essa odd e chance no simulador</button>
  <button class="full" id="alvBank" style="margin-top:8px">💰 Registrar na banca</button>
  ${canRedo?'<button class="full" id="alvRedo" style="margin-top:8px">🔄 Recalcular</button>':""}
@@ -1314,6 +1373,7 @@ function alvRender(){
  if(ch){saveMultiplas();renderDuplaHistory();renderAlvHistory()}
  el.innerHTML=alvHTML(m,key);
  const c=$("#alvCopy");if(c)c.onclick=()=>copyText(multiText(m,key));
+ const sh=$("#alvShare");if(sh)sh.onclick=()=>shareMultiImage(m,key);
  const cc=$("#alvCalc");if(cc)cc.onclick=()=>{
   const comb=m.legs.reduce((x,l)=>x*l.prob/100,1);
   $("#levCustom").value=comb>0?(1/comb).toFixed(2).replace(".",","):"";
@@ -1598,11 +1658,19 @@ $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
 document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=b.dataset.day;document.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("active",x===b));games=[];load()});
 
-/* PÁGINA AO VIVO (futebol): probabilidades de gols, escanteios, cartões e chutes no alvo */
+/* PÁGINA AO VIVO: futebol (gols, escanteios, cartões, chutes no alvo) e basquete (vencedor e total de pontos pelo ritmo e pelo relógio) */
+let liveSport=settings.liveSport==="basketball"?"basketball":"football";
 let liveGames=[],liveSums=new Map(),liveLoaded=false,liveBusy=false,lastLiveAt=0,liveUpdated=null,liveFullScan=0;
 const liveLastAlert={};
 let liveNotified=read("radarLiveNotified",{});if(!liveNotified||typeof liveNotified!=="object"||Array.isArray(liveNotified))liveNotified={};
 const LIVE_COMPS=FB_COMPS.filter(c=>c.path);
+const liveCompKey=()=>liveSport==="basketball"?"liveCompBB":"liveComp";
+function updateLiveSportUI(){
+ const bb=liveSport==="basketball";
+ document.querySelectorAll("[data-lsport]").forEach(x=>x.classList.toggle("active",x.dataset.lsport===liveSport));
+ $("#liveHeroTitle").textContent=bb?"📡 Ao Vivo · Basquete":"📡 Ao Vivo · Futebol";
+ $("#liveHeroText").textContent=bb?"Chance de vitória e projeção do total de pontos nos jogos de basquete que estão rolando agora, pelo placar e pelo relógio. Atualiza sozinho a cada 20 segundos.":"Chance de gols, escanteios, cartões e chutes no alvo nos jogos de futebol que estão rolando agora. Atualiza sozinho a cada 20 segundos."
+}
 async function fetchLiveScoreboard(c){
  const r=await limitedFetch(scoreUrl(c.path),{cache:"no-store"});
  if(!r.ok)throw Error("x");const d=await r.json();
@@ -1612,8 +1680,13 @@ async function liveSummary(g){
  const r=await limitedFetch(`https://site.api.espn.com/apis/site/v2/sports/${apiSeg(g.path)}/summary?event=${encodeURIComponent(g.id)}`,{cache:"no-store"});
  if(!r.ok)throw Error("x");return r.json()
 }
-/* quais competições consultar: só a escolhida; ou só as que têm jogo hoje/ontem (com varredura completa a cada 15 min) */
+/* quais competições consultar: só a escolhida; ou (futebol) só as que têm jogo hoje/ontem, com varredura completa a cada 15 min; ou (basquete) NBA, WNBA e G League */
 function liveScanComps(){
+ if(liveSport==="basketball"){
+  const sel=settings.liveCompBB,all=BB_COMPS.filter(c=>c.path);
+  if(sel&&sel!=="all")return all.filter(c=>c.path===sel);
+  return all.filter(c=>c.inAll!==false)
+ }
  const sel=settings.liveComp;
  if(sel&&sel!=="all")return LIVE_COMPS.filter(c=>c.path===sel);
  const now=Date.now();
@@ -1622,7 +1695,8 @@ function liveScanComps(){
  return act.size?LIVE_COMPS.filter(c=>act.has(c.path)):LIVE_COMPS
 }
 function liveVisible(){
- return liveGames.filter(g=>!settings.liveComp||settings.liveComp==="all"||g.path===settings.liveComp)
+ const sel=settings[liveCompKey()];
+ return liveGames.filter(g=>!sel||sel==="all"||g.path===sel)
 }
 function liveMinute(g){
  const s=String(g.state||"");
@@ -1658,27 +1732,65 @@ function liveModel(g,sum){
  if(cards!==null)markets.push(mk("car","🟨 Cartões",cards,4.2/90,[1,2,3]));else missing.push("cartões");
  if(sot!==null)markets.push(mk("sot","🎯 Chutes no alvo",sot,8/90,[1,2,3]));else missing.push("chutes no alvo");
  let top=0;markets.forEach(x=>x.items.forEach(i=>{if(i.p>top)top=i.p}));
- return{min,rem,goals,markets,missing,top}
+ return{min,rem,goals,markets,missing,top,tag:min+"'",skip:min<3||min>=90}
+}
+/* BASQUETE AO VIVO: lê o período e o relógio do jogo (ex.: "5:32 - 3rd Quarter") e projeta o total de pontos pelo ritmo */
+const bbPrior=path=>path==="bb:wnba"?162:path==="bb:mens-college-basketball"?146:path==="bb:womens-college-basketball"?132:path==="bb:nba-development"?232:228;
+function bbClock(g){
+ const s=String(g.state||""),p=g.path||"";
+ const men=p==="bb:mens-college-basketball",len=men?20:(p==="bb:wnba"||p==="bb:womens-college-basketball"?10:12),per=men?2:4,total=len*per;
+ if(/halftime/i.test(s))return{e:total/2,rem:total/2,total,len,per,ot:false};
+ const em=s.match(/end of (\d)/i);
+ if(em){const n=Number(em[1]);return{e:Math.min(total,n*len),rem:Math.max(0,total-n*len),total,len,per,ot:false}}
+ let clk=NaN;
+ const c1=s.match(/(\d{1,2}):(\d{2})/);
+ if(c1)clk=Number(c1[1])+Number(c1[2])/60;
+ else{const c2=s.match(/(\d{1,2}(?:\.\d)?)\s*-/);if(c2)clk=Number(c2[1])/60}
+ if(/\bOT\b|\dOT\b|overtime/i.test(s)){
+  const n=Number((s.match(/(\d)(?:st|nd|rd|th)?\s*OT/i)||[])[1])||1;
+  if(!Number.isFinite(clk))clk=5;
+  return{e:total+(n-1)*5+(5-clk),rem:clk,total:total+(n-1)*5+5,len,per,ot:true}
+ }
+ const pm=s.match(/(\d)(?:st|nd|rd|th)/i);
+ if(pm&&Number.isFinite(clk)){const n=Math.min(per,Number(pm[1]));return{e:(n-1)*len+(len-clk),rem:clk+(per-n)*len,total,len,per,ot:false}}
+ return null
+}
+function liveModelBB(g){
+ const ck=bbClock(g),hs=getScore(g.hs),as=getScore(g.as);
+ if(!ck||!Number.isFinite(hs)||!Number.isFinite(as))return{tag:String(g.state||""),markets:[],missing:["o relógio do jogo"],top:0,skip:true,min:0,rem:0};
+ const E=bbPrior(g.path),T=hs+as,e=Math.max(ck.e,0.5),r=Math.max(ck.rem,0.3),tot=Math.max(ck.total,r),pr=E/(ck.per*ck.len);
+ const rate=(T+pr*10)/(e+10),proj=T+rate*r;
+ const sT=(0.083*E+1)*Math.sqrt(r/tot)+0.8,sM=Math.max(10.5,0.052*E)*Math.sqrt(r/tot)+0.5;
+ const pH=nCdf((hs-as)/sM)*100;
+ const step=Math.max(3,Math.round(E*0.02)),Lm=Math.floor(proj)+0.5,Ls=[Lm-step,Lm,Lm+step];
+ const ov=L=>100*(1-nCdf((L-proj)/sT));
+ const markets=[
+  {key:"win",title:"🏆 Vencedor",cols:2,items:[{label:g.home,p:pH},{label:g.away,p:100-pH}]},
+  {key:"tot",title:"📈 Total de pontos",proj,items:Ls.map(L=>({label:"Mais de "+fmtLine(L),p:ov(L)})).concat(Ls.map(L=>({label:"Menos de "+fmtLine(L),p:100-ov(L)})))}
+ ];
+ let top=0;markets.forEach(x=>x.items.forEach(i=>{if(i.p>top&&i.p<98)top=i.p}));
+ return{tag:String(g.state||""),min:e,rem:r,markets,missing:[],top,skip:e<4||r<3}
 }
 function computeModels(){
- return liveVisible().map(g=>({g,m:liveModel(g,liveSums.get(String(g.id))||null)}))
+ return liveVisible().map(g=>({g,m:isBB(g.path)?liveModelBB(g):liveModel(g,liveSums.get(String(g.id))||null)}))
 }
 async function liveTick(force){
  if(liveBusy)return;
  if(!force&&Date.now()-lastLiveAt<15000)return;
- liveBusy=true;lastLiveAt=Date.now();
+ liveBusy=true;lastLiveAt=Date.now();const sp=liveSport;
  try{
   const res=await Promise.all(liveScanComps().map(c=>fetchLiveScoreboard(c).catch(()=>null)));
   const ok=res.filter(Boolean);
-  if(ok.length){
+  if(ok.length&&sp===liveSport){
    const seen=new Map();ok.flat().forEach(g=>{if(!seen.has(g.id))seen.set(g.id,g)});
    liveGames=[...seen.values()];liveLoaded=true;liveUpdated=new Date();
    const vis=liveVisible();
-   const sums=await Promise.all(vis.map(g=>liveSummary(g).catch(()=>null)));
+   const sums=await Promise.all(vis.map(g=>isBB(g.path)?Promise.resolve(null):liveSummary(g).catch(()=>null)));
    liveSums=new Map();vis.forEach((g,i)=>{if(sums[i])liveSums.set(String(g.id),sums[i])});
-   checkLiveAlerts()
+   if(sp===liveSport)checkLiveAlerts()
   }
  }catch(e){}finally{liveBusy=false}
+ if(sp!==liveSport){liveTick(true);return}
  renderLive()
 }
 function checkLiveAlerts(){
@@ -1687,7 +1799,7 @@ function checkLiveAlerts(){
  if(!settings.liveAlert){store("radarLiveNotified",liveNotified);return}
  const thr=Number(settings.liveThr)||75,now=Date.now(),COOL=5*60000,picks=[];
  computeModels().forEach(({g,m})=>{
-  if(m.min<3||m.min>=90)return;
+  if(m.skip)return;
   if(now-(liveLastAlert[g.id]||0)<COOL)return;
   let best=null;
   m.markets.forEach(mk=>mk.items.forEach(i=>{
@@ -1704,16 +1816,16 @@ function checkLiveAlerts(){
  picks.sort((a,b)=>b.i.p-a.i.p);
  beep();try{if(navigator.vibrate)navigator.vibrate([200,100,200,100,200])}catch(e){}
  const h=picks[0];
- toast("📡 "+h.g.home+" "+h.g.hs+" x "+h.g.as+" "+h.g.away+" · "+h.m.min+"'\n"+h.mk.title+" · "+h.i.label+": "+Math.round(h.i.p)+"%"+(picks.length>1?" (+"+(picks.length-1)+" jogo(s))":""),7000);
+ toast("📡 "+h.g.home+" "+h.g.hs+" x "+h.g.as+" "+h.g.away+" · "+h.m.tag+"\n"+h.mk.title+" · "+h.i.label+": "+Math.round(h.i.p)+"%"+(picks.length>1?" (+"+(picks.length-1)+" jogo(s))":""),7000);
  try{
   if("Notification" in window&&Notification.permission==="granted"){
-   picks.slice(0,3).forEach(x=>new Notification("📡 "+x.g.home+" "+x.g.hs+" x "+x.g.as+" "+x.g.away+" · "+x.m.min+"'",{body:x.mk.title+" · "+x.i.label+": "+Math.round(x.i.p)+"%",tag:x.g.id+x.mk.key}))
+   picks.slice(0,3).forEach(x=>new Notification("📡 "+x.g.home+" "+x.g.hs+" x "+x.g.as+" "+x.g.away+" · "+x.m.tag,{body:x.mk.title+" · "+x.i.label+": "+Math.round(x.i.p)+"%",tag:x.g.id+x.mk.key}))
   }
  }catch(e){}
 }
 function renderLiveFilters(){
- const s=$("#liveComp");
- s.innerHTML='<option value="all">Todas as competições</option>'+LIVE_COMPS.map(c=>`<option value="${safe(c.path)}">${safe(c.name)}</option>`).join("")
+ const s=$("#liveComp"),list=liveSport==="basketball"?BB_COMPS.filter(c=>c.path):LIVE_COMPS;
+ s.innerHTML='<option value="all">Todas as competições</option>'+list.map(c=>`<option value="${safe(c.path)}">${safe(c.name)}</option>`).join("")
 }
 function renderLive(){
  const list=$("#liveList");if(!list)return;
@@ -1721,7 +1833,7 @@ function renderLive(){
  b.textContent="🔔 Avisar probabilidades altas: "+(settings.liveAlert?"ON":"OFF");
  b.classList.toggle("active",!!settings.liveAlert);
  $("#liveThr").value=String(settings.liveThr||75);
- $("#liveComp").value=settings.liveComp||"all";
+ $("#liveComp").value=settings[liveCompKey()]||"all";
  const vis=liveVisible();
  $("#liveCount").textContent=liveLoaded?vis.length+" jogo(s)":"";
  $("#liveStamp").textContent=liveUpdated?"Atualizado às "+liveUpdated.toLocaleTimeString("pt-BR"):"Buscando jogos ao vivo...";
@@ -1732,7 +1844,8 @@ function renderLive(){
  list.innerHTML='<div class="matches">'+models.map(({g,m})=>`<article class="match live-match" data-id="${safe(g.id)}" role="button" tabindex="0">
   <div class="live-head"><span>${safe(g.league)}</span><span class="status-live"><span class="live-dot"></span>${safe(g.state)}</span></div>
   <div class="live-score"><span>${safe(g.home)}</span><span>${safe(g.hs)} x ${safe(g.as)}</span><span>${safe(g.away)}</span></div>
-  ${m.markets.map(mk=>`<div class="frequency-title">${mk.title} · projeção final ≈ ${mk.proj.toFixed(1).replace(".",",")}</div><div class="market-grid">${mk.items.map(i=>`<div class="market-item" style="${i.p>=thr?"border:1px solid var(--gbd)":""}"><small>${safe(i.label)}</small><b class="${i.p>=thr?"green":""}">${Math.round(i.p)}%</b></div>`).join("")}</div>`).join("")}
+  ${isBB(g.path)&&m.rem>0?`<div class="market-note" style="margin-top:0">⏱ Tempo jogado ≈ ${Math.round(m.min)} min · restam ≈ ${Math.round(m.rem)} min</div>`:""}
+  ${m.markets.map(mk=>`<div class="frequency-title">${mk.title}${mk.proj!==undefined?" · projeção final ≈ "+mk.proj.toFixed(1).replace(".",","):""}</div><div class="market-grid"${mk.cols?` style="grid-template-columns:repeat(${mk.cols},1fr)"`:""}>${mk.items.map(i=>`<div class="market-item" style="${i.p>=thr?"border:1px solid var(--gbd)":""}"><small>${safe(i.label)}</small><b class="${i.p>=thr?"green":""}">${Math.round(i.p)}%</b></div>`).join("")}</div>`).join("")}
   ${m.missing.length?`<div class="market-note">Sem dados ainda de: ${m.missing.join(", ")}.</div>`:""}
   <div class="tap-hint"><span>Toque para abrir a partida</span><strong>VER DETALHES →</strong></div></article>`).join("")+'</div>';
  list.querySelectorAll(".match").forEach(card=>{
@@ -1741,6 +1854,13 @@ function renderLive(){
   card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}})
  })
 }
+document.querySelectorAll("[data-lsport]").forEach(b=>b.onclick=()=>{
+ if(liveSport===b.dataset.lsport)return;
+ liveSport=b.dataset.lsport;settings.liveSport=liveSport;store("radarSettings",settings);
+ liveGames=[];liveSums=new Map();liveLoaded=false;liveUpdated=null;liveFullScan=0;
+ $("#liveList").innerHTML='<div class="loading">Buscando jogos ao vivo...</div>';
+ updateLiveSportUI();renderLiveFilters();renderLive();liveTick(true)
+});
 $("#liveAlertBtn").onclick=()=>{
  settings.liveAlert=!settings.liveAlert;store("radarSettings",settings);
  if(settings.liveAlert){
@@ -1751,7 +1871,7 @@ $("#liveAlertBtn").onclick=()=>{
  renderLive()
 };
 $("#liveThr").onchange=e=>{settings.liveThr=Number(e.target.value)||75;store("radarSettings",settings);renderLive()};
-$("#liveComp").onchange=e=>{settings.liveComp=e.target.value;store("radarSettings",settings);liveFullScan=0;renderLive();liveTick(true)};
+$("#liveComp").onchange=e=>{settings[liveCompKey()]=e.target.value;store("radarSettings",settings);liveFullScan=0;renderLive();liveTick(true)};
 
 /* MEU CONTROLE */
 let predictions=read("radarPredictions",[]);if(!Array.isArray(predictions))predictions=[];
@@ -1919,7 +2039,7 @@ setInterval(async()=>{
  await load();
  if(pg==="matchPage")refreshOpenMatch()
 },5000);
-/* Ao Vivo (futebol): a cada 20 s (também com a página fechada, se os avisos estiverem ligados) */
+/* Ao Vivo (futebol ou basquete): a cada 20 s (também com a página fechada, se os avisos estiverem ligados) */
 setInterval(()=>{
  if(document.hidden)return;
  const pg=document.querySelector(".page.active")?.id;
@@ -1943,6 +2063,7 @@ applyTheme();
 updateAlertBtn();
 updateSportUI();
 updateAlvSportUI();
+updateLiveSportUI();
 makeIcon();
 renderLeagues();
 renderLiveFilters();
@@ -1959,6 +2080,8 @@ load();
 backupReminder();
 setTimeout(()=>{resolveMultiplas();resolveDayPicks(true)},4000);
 if(settings.liveAlert)setTimeout(()=>liveTick(true),6000);
+/* PWA: registra o service worker (arquivo sw.js na mesma pasta do index.html) */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 </script>
 </body>
 </html>
