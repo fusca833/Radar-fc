@@ -1,0 +1,42 @@
+name: Atualizar jogos Radar FC
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Consultar API Football
+        env:
+          API_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+        run: |
+          mkdir -p data
+          DATA=$(TZ=America/Fortaleza date +%F)
+
+          curl --fail --silent --show-error \
+            --max-time 30 \
+            -H "x-apisports-key: $API_KEY" \
+            "https://v3.football.api-sports.io/fixtures?date=$DATA&timezone=America%2FFortaleza" \
+            -o data/jogos.tmp
+
+          jq -e '(.errors | length == 0) and (.response | type == "array")' data/jogos.tmp
+          mv data/jogos.tmp data/jogos.json
+
+      - name: Salvar jogos
+        run: |
+          git config user.name "Radar FC Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/jogos.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Atualizar jogos"
+            git push
+          fi
