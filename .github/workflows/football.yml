@@ -15,31 +15,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Consultar API Football
+      - name: Consultar Football-Data.org
         env:
-          API_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: |
-          mkdir -p data/jogos
+          if [ -z "$FOOTBALL_DATA_KEY" ]; then
+            echo "::error::Configure o segredo FOOTBALL_DATA_KEY nas configurações do repositório"
+            exit 1
+          fi
+          mkdir -p data/football-data
           export TZ=America/Fortaleza
           HOJE=$(date +%F)
           SUCESSOS=0
           for OFFSET in $(seq -7 14); do
             DATA=$(date -d "$HOJE $OFFSET days" +%F)
-            ARQUIVO="data/jogos/$DATA.json"
+            ARQUIVO="data/football-data/$DATA.json"
             if curl --fail --silent --show-error --max-time 30 \
-              -H "x-apisports-key: $API_KEY" \
-              "https://v3.football.api-sports.io/fixtures?date=$DATA&timezone=America%2FFortaleza" \
-              -o "$ARQUIVO.tmp" && jq -e --arg data "$DATA" '(.errors | length == 0) and (.response | type == "array") and (.parameters.date == $data)' "$ARQUIVO.tmp" >/dev/null; then
+              -H "X-Auth-Token: $FOOTBALL_DATA_KEY" \
+              "https://api.football-data.org/v4/matches?dateFrom=$DATA&dateTo=$DATA" \
+              -o "$ARQUIVO.tmp" && jq -e '(.matches | type == "array")' "$ARQUIVO.tmp" >/dev/null; then
               mv "$ARQUIVO.tmp" "$ARQUIVO"
               SUCESSOS=$((SUCESSOS+1))
-              if [ "$DATA" = "$HOJE" ]; then cp "$ARQUIVO" data/jogos.json; fi
             else
-              echo "::warning::Falha ao consultar $DATA; preservando dados anteriores"
-              if [ -s "$ARQUIVO.tmp" ]; then jq -c '{errors,parameters,results}' "$ARQUIVO.tmp" || true; fi
+              echo "::warning::Football-Data não retornou dados válidos para $DATA"
+              if [ -s "$ARQUIVO.tmp" ]; then jq -c '{message, errorCode}' "$ARQUIVO.tmp" || true; fi
               rm -f "$ARQUIVO.tmp"
             fi
+            sleep 7
           done
-          if [ "$SUCESSOS" -eq 0 ]; then echo "::error::Nenhuma data retornou dados válidos"; exit 1; fi
+          if [ "$SUCESSOS" -eq 0 ]; then echo "::error::Football-Data não retornou nenhuma data"; exit 1; fi
 
       - name: Salvar jogos
         run: |
