@@ -1680,7 +1680,7 @@ async function load(){
    return
   }
   box.innerHTML='<div class="loading">Tentando fontes alternativas...</div>';
-  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: SportScore;checkGoals();
+  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: SportScore";checkGoals();
    if(selected==="dupla")renderDupla();else renderGames(0)
   }catch(error){console.warn("Radar FC: fontes alternativas",error);if(myKey!==curKey())return;games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pelas fontes disponíveis.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
