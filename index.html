@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08111f">
-<meta name="description" content="Radar FC: futebol com jogos ao vivo, tips e análises.">
+<meta name="description" content="Radar FC: futebol e basquete com jogos ao vivo, tips e análises.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -155,14 +155,15 @@ body.on-radar #dayBar.has{display:block}
 <body class="on-radar">
 <div id="toast" class="toast"></div>
 <header>
- <div><h1>⚽ RADAR FC</h1><div class="sub">FUTEBOL</div></div>
+ <div><h1>⚽ RADAR FC</h1><div class="sub">FUTEBOL E BASQUETE</div></div>
  <div style="display:flex;gap:8px"><button id="themeBtn" aria-label="Tema">☀️</button><button id="refresh">↻ Atualizar</button></div>
 </header>
 <div id="dayBar"></div>
 <main>
 <section class="page active" id="radar">
+ <div class="mode-switch" id="sportSwitch" style="grid-template-columns:1fr 1fr"><button data-sport="football" class="active">⚽ Futebol</button><button data-sport="basketball">🏀 Basquete</button></div>
  <div class="hero"><h2 id="heroTitle">O futebol em um só lugar.</h2><p id="heroText">Partidas, placares ao vivo, estatísticas e fase recente dos clubes.</p></div>
- <div class="toolbar"><button data-day="yesterday">Ontem</button><button class="active" data-day="today">Hoje</button><button data-day="tomorrow">Amanhã</button><button id="prevDate" aria-label="Dia anterior">‹</button><input id="matchDate" type="date" aria-label="Escolher data" style="max-width:150px;color-scheme:dark"><button id="nextDate" aria-label="Próximo dia">›</button></div>
+ <div class="toolbar"><button class="active" data-day="today">Hoje</button><button data-day="tomorrow">Amanhã</button><button data-day="yesterday">Ontem</button></div>
  <div class="section"><h3>Competições</h3><span class="muted">Escolha uma opção</span></div>
  <div class="leagues" id="leagues"></div>
  <div class="filters" id="filters">
@@ -190,13 +191,14 @@ body.on-radar #dayBar.has{display:block}
 </section>
 <section class="page" id="live">
  <div class="hero"><h2 id="liveHeroTitle">📡 Ao Vivo · Futebol</h2><p id="liveHeroText">Chance de gols, escanteios, cartões e chutes no alvo nos jogos de futebol que estão rolando agora. Atualiza sozinho a cada 20 segundos.</p></div>
+ <div class="mode-switch" id="liveSportSwitch" style="grid-template-columns:1fr 1fr"><button data-lsport="football" class="active">⚽ Futebol</button><button data-lsport="basketball">🏀 Basquete</button></div>
  <div class="panel">
   <button class="full" id="liveAlertBtn">🔔 Avisar probabilidades altas: OFF</button>
   <label style="display:block;margin-top:12px">Avisar quando a chance for de pelo menos</label>
   <select id="liveThr"><option value="65">65%</option><option value="70">70%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option></select>
   <label style="display:block">Competição</label>
   <select id="liveComp"></select>
-  <div class="market-note">Os avisos valem só para os jogos filtrados aqui, no futebol. No máximo 1 aviso por jogo a cada 5 minutos.</div>
+  <div class="market-note">Os avisos valem só para os jogos filtrados aqui, no esporte escolhido acima. No máximo 1 aviso por jogo a cada 5 minutos.</div>
   <div class="market-note" id="liveStamp" style="margin-top:6px">Buscando jogos ao vivo...</div>
  </div>
  <div class="section"><h3>Jogos ao vivo</h3><span class="muted" id="liveCount"></span></div>
@@ -204,7 +206,8 @@ body.on-radar #dayBar.has{display:block}
  <footer>Probabilidades estimadas com base no placar, nas estatísticas e no tempo de jogo atuais, usando médias típicas de cada esporte como referência. É uma estimativa simples, sem garantia de resultado. Para o aviso funcionar, deixe o app aberto.</footer>
 </section>
 <section class="page" id="alav">
- <div class="hero"><h2>🚀 Alavancagem</h2><p>O app escolhe sozinho os 2 jogos com as maiores probabilidades de green do dia, no futebol, usando só times com histórico completo. Depois você simula quanto a banca vira reinvestindo a cada acerto.</p></div>
+ <div class="hero"><h2>🚀 Alavancagem</h2><p>O app escolhe sozinho os 2 jogos com as maiores probabilidades de green do dia, no futebol ou no basquete (escolha abaixo), usando só times com histórico completo. Depois você simula quanto a banca vira reinvestindo a cada acerto.</p></div>
+ <div class="mode-switch" id="alvSportSwitch" style="grid-template-columns:1fr 1fr;margin-top:14px"><button data-asport="football" class="active">⚽ Futebol</button><button data-asport="basketball">🏀 Basquete</button></div>
  <div class="toolbar"><button class="active" data-aday="today">Hoje</button><button data-aday="tomorrow">Amanhã</button></div>
  <div id="alvBox"><div class="loading">Analisando os jogos e o histórico dos times...</div></div>
  <div class="section"><h3>📅 Histórico da Alavancagem</h3></div>
@@ -311,7 +314,14 @@ const FB_COMPS=[
  {id:"sco",name:"Escócia",path:"sco.1"},{id:"bel",name:"Bélgica",path:"bel.1"},{id:"uecl",name:"Conference League",path:"uefa.europa.conf"}
 ];
 /* BASQUETE: o prefixo "bb:" no path indica basquete (ESPN: sports/basketball/...). As NCAA não entram na aba "Todas", na Alavancagem nem no Ao Vivo "Todas" (têm centenas de jogos). */
-const BB_COMPS=[];
+const BB_COMPS=[
+ {id:"all",name:"Todas",path:null},
+ {id:"nba",name:"NBA",path:"bb:nba"},
+ {id:"wnba",name:"WNBA",path:"bb:wnba"},
+ {id:"gleague",name:"NBA G League",path:"bb:nba-development"},
+ {id:"ncaam",name:"NCAA Masculino",path:"bb:mens-college-basketball",inAll:false,q:"&groups=50",lim:300},
+ {id:"ncaaw",name:"NCAA Feminino",path:"bb:womens-college-basketball",inAll:false,q:"&groups=50",lim:300}
+];
 const competitions=FB_COMPS.concat(BB_COMPS.filter(c=>c.path));
 const isBB=path=>String(path||"").startsWith("bb:");
 const apiSeg=path=>isBB(path)?"basketball/"+String(path).slice(3):"soccer/"+path;
@@ -332,26 +342,8 @@ const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 const pn=v=>{const n=parseFloat(String(v).trim().replace(",","."));return Number.isFinite(n)?n:NaN};
 function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let settings=read("radarSettings",{});if(!settings||typeof settings!=="object"||Array.isArray(settings))settings={};
-settings.sport=settings.liveSport=settings.alvSport="football";
-const curKey=()=>sport+"|"+selected+"|"+dateISO();
-let lastGoodKey="",lastGoodGames=[];
-/* CACHE PERSISTENTE DOS JOGOS: mantém resultados por data/competição entre recargas */
-const GAMES_CACHE_TTL=7*86400000;
-function readGamesCache(key){
- const all=read("radarGamesCache",{});
- const item=all&&all[key];
- if(!item||!Array.isArray(item.games)||!item.games.length||Date.now()-item.savedAt>GAMES_CACHE_TTL)return [];
- return item.games.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId&&competitions.some(c=>c.path===g.path));
-}
-function saveGamesCache(key,list){
- if(!Array.isArray(list)||!list.length)return;
- list=list.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId&&competitions.some(c=>c.path===g.path));if(!list.length)return;
- const all=read("radarGamesCache",{});
- all[key]={savedAt:Date.now(),games:list};
- const keys=Object.keys(all).sort((a,b)=>(all[a]?.savedAt||0)-(all[b]?.savedAt||0));
- while(keys.length>40)delete all[keys.shift()];
- store("radarGamesCache",all);
-}
+if(settings.sport==="basketball")sport="basketball";
+const curKey=()=>sport+"|"+selected+"|"+day;
 
 /* CACHE DO HISTÓRICO (localStorage, 3 horas) */
 const HIST_TTL=3*3600000,MIN_SAMPLE=5,HIST_N=15,VENUE_MIN=4,VENUE_W=0.6;
@@ -413,15 +405,14 @@ document.querySelectorAll("[data-sport]").forEach(b=>b.onclick=()=>{if(sport!==b
 
 /* DATAS E PARSE */
 function dateKey(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
-let customDateOffset=0;
-function offsetDay(){return day==="custom"?customDateOffset:day==="tomorrow"?1:day==="yesterday"?-1:0}
-function dateISO(off=offsetDay()){return dateKey(off).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")}
+function offsetDay(){return day==="tomorrow"?1:day==="yesterday"?-1:0}
+function dateISO(){return dateKey(offsetDay()).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")}
 function getScore(v){if(v===null||v===undefined)return NaN;const n=Number(typeof v==="object"?(v.value??v.displayValue):v);return Number.isFinite(n)?n:NaN}
 function getTeamLogo(t){return t?.logo||t?.logos?.[0]?.href||""}
 function getStatus(e,c){const t=(c.status||e.status||{}).type||{},state=String(t.state||"").toLowerCase(),description=String(t.shortDetail||t.description||"");if(t.completed===true||state==="post")return{label:"Encerrado",live:false,completed:true};if(state==="in")return{label:description||"AO VIVO",live:true,completed:false};return{label:description||"Agendado",live:false,completed:false}}
 function parseEvent(e,league,path){
  const c=e.competitions?.[0]||{},teams=c.competitors||[],h=teams.find(t=>t.homeAway==="home")||teams[0]||{},a=teams.find(t=>t.homeAway==="away")||teams[1]||{},status=getStatus(e,c);
- return{id:String(e.id),league,path,source:"ESPN",home:h.team?.displayName||h.team?.name||"Time a definir",away:a.team?.displayName||a.team?.name||"Time a definir",homeId:h.team?.id,awayId:a.team?.id,homeLogo:getTeamLogo(h.team),awayLogo:getTeamLogo(a.team),hs:h.score?.displayValue??h.score??"-",as:a.score?.displayValue??a.score??"-",live:status.live,completed:status.completed,state:status.label,date:e.date};
+ return{id:String(e.id),league,path,home:h.team?.displayName||h.team?.name||"Time a definir",away:a.team?.displayName||a.team?.name||"Time a definir",homeId:h.team?.id,awayId:a.team?.id,homeLogo:getTeamLogo(h.team),awayLogo:getTeamLogo(a.team),hs:h.score?.displayValue??h.score??"-",as:a.score?.displayValue??a.score??"-",live:status.live,completed:status.completed,state:status.label,date:e.date};
 }
 function renderLeagues(){
  const options=[{id:"dupla",name:"🎯 Múltipla do Dia"},...curComps()];
@@ -433,66 +424,23 @@ async function fetchScoreboard(comp,off=offsetDay()){
  const date=dateKey(off),next=dateKey(off+1);
  const urls=[scoreUrl(comp.path,date),scoreUrl(comp.path,next)];
  const seen=new Map();let ok=0,lastError=null;
- const res=await Promise.all(urls.map(async u=>{try{const r=await fetch(u,{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(!Array.isArray(d.events))throw Error("Resposta sem partidas");return d.events}catch(e){lastError=e;return null}}));
+ const res=await Promise.all(urls.map(async u=>{try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(!Array.isArray(d.events))throw Error("Resposta sem partidas");return d.events}catch(e){lastError=e;return null}}));
  res.forEach(evs=>{if(!evs)return;ok++;evs.forEach(e=>{if(e.date&&dateFromISO(e.date)===date&&!seen.has(String(e.id)))seen.set(String(e.id),e)})});
  if(!ok&&lastError)throw lastError;
  if(!seen.size&&off===0){
-  try{const r=await fetch(scoreUrl(comp.path),{cache:"no-store",signal:AbortSignal.timeout(12000)});if(r.ok){const d=await r.json();(d.events||[]).forEach(e=>{if(e.date&&dateFromISO(e.date)===date&&!seen.has(String(e.id)))seen.set(String(e.id),e)})}}catch(e){}
+  try{const r=await fetch(scoreUrl(comp.path),{cache:"no-store"});if(r.ok){const d=await r.json();(d.events||[]).forEach(e=>{if(e.date&&dateFromISO(e.date)===date&&!seen.has(String(e.id)))seen.set(String(e.id),e)})}}catch(e){}
  }
  return[...seen.values()].map(e=>parseEvent(e,comp.name,comp.path))
 }
 function dateFromISO(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return"";return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
 const SPORT_SCORE_URL="https://sportscore.com/api/v1/fixtures/";
-function sportLeagueAllowed(name){const n=String(name||"").toLowerCase();if(/\b(u-?1[789]|u-?2[0-3]|under\s?1[789]|youth|junior|reserve|academy)\b/i.test(n))return false;const terms={bra:["brazilian serie a","brasileirão","brasileirao"],bra2:["brazilian serie b","série b","serie b"],cdb:["copa do brasil"],lib:["libertadores"],sul:["sudamericana","sul-americana"],eng:["premier league"],esp:["la liga","laliga","spanish la liga"],ita:["serie a"],ger:["bundesliga"],fra:["ligue 1"],por:["primeira liga","liga portugal"],ned:["eredivisie"],mls:["major league soccer","mls"],ucl:["champions league","uefa champions"],uel:["europa league","uefa europa"],tur:["super lig","süper lig"],ksa:["saudi pro league","saudi professional"],wsl:["women's super league","wsl"],nwsl:["nwsl"],ligaf:["liga f"],wucl:["women's champions league"],arg:["liga profesional","argentin"],mex:["liga mx"],eng2:["championship"],fac:["fa cup"],cdr:["copa del rey"],coppa:["coppa italia"],dfb:["dfb"],sco:["scottish premiership"],bel:["pro league","belgian"],uecl:["conference league"]};if(selected==="all"||selected==="dupla")return FB_COMPS.some(c=>c.path&&(n===c.name.toLowerCase()||(terms[c.id]||[]).some(x=>n.includes(x))));return(terms[selected]||[]).some(x=>n.includes(x))}
+function sportLeagueAllowed(name){if(selected==="all"||selected==="dupla")return true;const n=String(name||"").toLowerCase(),terms={bra:["brazilian serie a","brasileirão","brasileirao"],bra2:["brazilian serie b","série b","serie b"],cdb:["copa do brasil"],lib:["libertadores"],sul:["sudamericana","sul-americana"],eng:["premier league"],esp:["la liga","laliga","spanish la liga"],ita:["serie a"],ger:["bundesliga"],fra:["ligue 1"],por:["primeira liga","liga portugal"],ned:["eredivisie"],mls:["major league soccer","mls"],ucl:["champions league","uefa champions"],uel:["europa league","uefa europa"],tur:["super lig","süper lig"],ksa:["saudi pro league","saudi professional"],wsl:["women's super league","wsl"],nwsl:["nwsl"],ligaf:["liga f"],wucl:["women's champions league"],arg:["liga profesional","argentin"],mex:["liga mx"],eng2:["championship"],fac:["fa cup"],cdr:["copa del rey"],coppa:["coppa italia"],dfb:["dfb"],sco:["scottish premiership"],bel:["pro league","belgian"],uecl:["conference league"]};return(terms[selected]||[]).some(x=>n.includes(x))}
 function parseSportMatch(m,index){const status=String(m.status||"").toLowerCase(),live=["live","inprogress","in_progress","playing","1h","2h","ht"].includes(status),completed=["finished","completed","ft","ended"].includes(status);return{id:"sport-"+index+"-"+String(m.home||"").replace(/\W/g,""),league:m.competition||"Futebol",path:null,home:m.home||"Time a definir",away:m.away||"Time a definir",homeLogo:m.home_logo||"",awayLogo:m.away_logo||"",hs:m.home_score??"-",as:m.away_score??"-",live,completed,state:live?"AO VIVO":completed?"Encerrado":m.status_text||"Agendado",date:m.time||"",source:"SportScore"}}
-async function fetchSportScoreOriginal(){const response=await fetch(SPORT_SCORE_URL+"?sport=football&date="+dateISO()+"&limit=100",{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error("SportScore HTTP "+response.status);const data=await response.json();if(!Array.isArray(data.matches))throw Error("Formato inesperado");return data.matches.filter(m=>sportLeagueAllowed(m.competition)).map(parseSportMatch)}
-
-async function fetchSportsDB(){
- const r=await fetch("https://www.thesportsdb.com/api/v1/json/3/eventsday.php?d="+dateISO()+"&s=Soccer",{cache:"no-store",signal:AbortSignal.timeout(12000)});
- if(!r.ok)throw Error("TheSportsDB HTTP "+r.status);
- const d=await r.json();if(!Array.isArray(d.events)&&d.events!==null)throw Error("Formato inesperado");
- return (d.events||[]).filter(m=>sportLeagueAllowed(m.strLeague)).map(m=>{
- const status=String(m.strStatus||"").toLowerCase(),completed=["match finished","ft","aet","pen","finished"].includes(status),live=["1h","2h","ht","live","in progress","halftime","extra time"].includes(status);
- return {id:"tsdb-"+m.idEvent,league:m.strLeague||"Futebol",path:null,home:m.strHomeTeam,away:m.strAwayTeam,homeLogo:m.strHomeTeamBadge||"",awayLogo:m.strAwayTeamBadge||"",hs:m.intHomeScore??"-",as:m.intAwayScore??"-",live,completed,state:completed?"Encerrado":live?"AO VIVO":m.strStatus||"Agendado",date:m.strTimestamp?m.strTimestamp.replace(/Z?$/,"Z"):m.dateEvent+"T"+(m.strTime||"00:00:00")+"Z",source:"TheSportsDB"};
- });
-}
-
-async function fetchOpenLiga(){
- const r=await fetch("https://api.openligadb.de/getmatchdata/bl1",{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("OpenLigaDB HTTP "+r.status);
- const d=await r.json();if(!Array.isArray(d))throw Error("Formato inesperado");
- return d.filter(m=>dateFromISO(m.matchDateTimeUTC)===dateKey(offsetDay())&&sportLeagueAllowed("Bundesliga")).map(m=>{const score=(m.matchResults||[]).find(x=>x.resultTypeID===2);return {id:"oldb-"+m.matchID,league:"Bundesliga",path:null,home:m.team1.teamName,away:m.team2.teamName,homeLogo:m.team1.teamIconUrl,awayLogo:m.team2.teamIconUrl,hs:score?.pointsTeam1??"-",as:score?.pointsTeam2??"-",live:false,completed:m.matchIsFinished,state:m.matchIsFinished?"Encerrado":"Agendado",date:m.matchDateTimeUTC,source:"OpenLigaDB"}})
-}
-async function fetchApiFootball(league=selected, requested=dateISO()){
- let r=await fetch('./data/jogos/'+requested+'.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!r.ok)r=await fetch('./data/jogos.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error('API-Football HTTP '+r.status);
- const d=await r.json();
- if(!Array.isArray(d.response)||Object.keys(d.errors||{}).length)throw Error('API-Football: resposta inválida');
- if(d.parameters?.date!==requested)throw Error('API-Football: data ainda não disponível');
- const ids={bra:71,bra2:72,cdb:73,lib:13,sul:11,eng:39,esp:140,ita:135,ger:78,fra:61,por:94,ned:88,mls:253,ucl:2,uel:3,tur:203,ksa:307,wsl:44,nwsl:254,ligaf:142,wucl:525,arg:128,mex:262,eng2:40,fac:45,cdr:143,coppa:137,dfb:81,sco:179,bel:144,uecl:848};
- return d.response.filter(m=>m.fixture?.id&&m.teams?.home&&m.teams?.away&&(league==='all'||league==='dupla'?Object.values(ids).includes(m.league?.id):m.league?.id===ids[league])).map(m=>{
- const st=m.fixture.status||{},live=['1H','HT','2H','ET','BT','P','LIVE'].includes(st.short),completed=['FT','AET','PEN'].includes(st.short);
- return {id:'apif-'+m.fixture.id,league:FB_COMPS.find(c=>ids[c.id]===m.league?.id)?.name||m.league.name,path:null,apiLeaguePath:FB_COMPS.find(c=>ids[c.id]===m.league?.id)?.path,home:m.teams.home.name,away:m.teams.away.name,homeLogo:m.teams.home.logo||'',awayLogo:m.teams.away.logo||'',hs:m.goals?.home??'-',as:m.goals?.away??'-',live,completed,state:completed?'Encerrado':live?'AO VIVO '+(st.elapsed??'')+"'":(st.short==='NS'?'Agendado':st.long||'Agendado'),date:m.fixture.date,source:'API-Football'};
- });
-}
-
-async function fetchFootballData(){
- const d=dateISO(),url='./data/football-data/'+d+'.json?t='+Math.floor(Date.now()/60000);
- const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error("Football-Data HTTP "+r.status);
- const data=await r.json();if(!Array.isArray(data.matches))throw Error("Football-Data: resposta inválida");
- return data.matches.filter(m=>m.utcDate&&dateFromISO(m.utcDate)===d.replace(/-/g,"")&&m.homeTeam&&m.awayTeam).filter(m=>sportLeagueAllowed(m.competition?.name)).map(m=>{
- const status=String(m.status||"").toUpperCase(),completed=["FINISHED","AWARDED"].includes(status),live=["IN_PLAY","PAUSED","LIVE","EXTRA_TIME","PENALTY_SHOOTOUT"].includes(status),score=m.score?.fullTime||{};
- return {id:"fd-"+m.id,league:m.competition?.name||"Futebol",path:null,home:m.homeTeam.name||"A definir",away:m.awayTeam.name||"A definir",homeLogo:m.homeTeam.crest||"",awayLogo:m.awayTeam.crest||"",hs:score.home??"-",as:score.away??"-",live,completed,state:completed?"Encerrado":live?"AO VIVO":status==="TIMED"?"Agendado":status,date:m.utcDate,source:"Football-Data.org"};
- });
-}
-async function fetchSportScore(){
- return await fetchSportScoreOriginal();
-}
+async function fetchSportScore(){const response=await fetch(SPORT_SCORE_URL+"?sport=football&date="+dateISO()+"&limit=100",{cache:"no-store"});if(!response.ok)throw Error("SportScore HTTP "+response.status);const data=await response.json();if(!Array.isArray(data.matches))throw Error("Formato inesperado");return data.matches.filter(m=>sportLeagueAllowed(m.competition)).map(parseSportMatch)}
 
 /* LIMITADOR DE CONSULTAS (no máximo 6 ao mesmo tempo, para o app não travar na aba "Todas") */
 let activeReq=0;const reqQueue=[];
-function limitedFetch(url,opts){return new Promise((resolve,reject)=>{const run=()=>{activeReq++;fetch(url,{...opts,signal:opts?.signal||AbortSignal.timeout(12000)}).then(resolve,reject).finally(()=>{activeReq--;const n=reqQueue.shift();if(n)n()})};if(activeReq<6)run();else reqQueue.push(run)})}
+function limitedFetch(url,opts){return new Promise((resolve,reject)=>{const run=()=>{activeReq++;fetch(url,opts).then(resolve,reject).finally(()=>{activeReq--;const n=reqQueue.shift();if(n)n()})};if(activeReq<6)run();else reqQueue.push(run)})}
 
 /* CLASSIFICAÇÃO (compartilhada) E FORÇA DOS ADVERSÁRIOS */
 function standData(path){
@@ -1043,7 +991,7 @@ function brierHTML(b){
  return`<div class="frequency-title">🎯 Brier score (quanto menor, melhor)</div><div class="dupla-stats"><div class="dupla-stat"><small>APP</small><strong>${f(b.bs)}</strong></div><div class="dupla-stat"><small>REFERÊNCIA</small><strong>${f(b.ref)}</strong></div><div class="dupla-stat"><small>GANHO</small><strong class="${b.skill!==null&&b.skill<0?"red":"green"}">${g}</strong></div></div><div class="market-note" style="font-size:12px">${txt}</div><div class="market-note">Brier = média de (probabilidade − resultado)². A referência é prever sempre a taxa de acerto geral. Ganho positivo significa que o modelo agrega algo além disso.</div>`
 }
 
-/* MÚLTIPLA DO DIA (futebol) */
+/* MÚLTIPLA DO DIA (futebol e basquete) */
 let multiplas=read("radarMultiplas",{});if(!multiplas||typeof multiplas!=="object"||Array.isArray(multiplas))multiplas={};
 function saveMultiplas(){store("radarMultiplas",multiplas)}
 const multiLevels={
@@ -1330,7 +1278,7 @@ function renderMultiBox(){
    Futebol: só chance dupla / +1,5 / −3,5 gols (sem vitória seca). Basquete: vencedor, total de pontos ou handicap (NBA, WNBA e G League).
    Entram os 2 jogos com as MAIORES probabilidades do dia. A escolha fica gravada no dia. */
 const ALV_MIN=70,ALV_SAMPLE=8;
-let alvDay="today",alvSport="football",alvBusy=false,alvCache={dk:"",sp:"",t:0,list:[]};
+let alvDay="today",alvSport=settings.alvSport==="basketball"?"basketball":"football",alvBusy=false,alvCache={dk:"",sp:"",t:0,list:[]};
 const alvOff=()=>alvDay==="tomorrow"?1:0;
 const alvIsBB=()=>alvSport==="basketball";
 const alvKey=()=>dateKey(alvOff())+(alvIsBB()?"vb":"v");
@@ -1497,7 +1445,7 @@ function renderCalibration(){
  box.innerHTML=`<div class="dupla-stats"><div class="dupla-stat"><small>PREVISTO (MÉDIA)</small><strong>${f0(avgP)}%</strong></div><div class="dupla-stat"><small>ACERTO REAL</small><strong class="${diff>=0?"green":"red"}">${f0(real)}%</strong></div><div class="dupla-stat"><small>DIFERENÇA</small><strong class="${diff>=0?"green":"red"}">${sg(diff)}</strong></div></div>
  <div class="tbl-wrap"><table class="tbl c"><tr><th>Faixa</th><th>Palpites</th><th>Previsto</th><th>Real</th><th>Dif.</th></tr>${rows}</table></div>
  <div class="market-note" style="font-size:12px">${safe(verdict)}</div>
- <div class="market-note">Cada palpite conta separado, não a múltipla inteira. A calibração soma todos os dias já encerrados (futebol). Se o "Real" fica bem abaixo do "Previsto", as probabilidades estão infladas.</div>${br}`
+ <div class="market-note">Cada palpite conta separado, não a múltipla inteira. A calibração soma todos os dias já encerrados (futebol e basquete). Se o "Real" fica bem abaixo do "Previsto", as probabilidades estão infladas.</div>${br}`
 }
 /* HISTÓRICO DAS MÚLTIPLAS: mostra só o dia selecionado (Hoje, Amanhã ou Ontem). Ao trocar de dia, troca sozinho. */
 function renderDuplaHistory(){
@@ -1635,7 +1583,7 @@ function renderDayHistory(){
  const rows=keys.slice(0,14).map(k=>{const o=by[k],tot=o.g+o.r+o.p,rate=o.g+o.r?Math.round(o.g/(o.g+o.r)*100)+"%":"—";return`<tr><td>${fmtKey(k).slice(0,5)}</td><td class="${o.g>=o.r?"green":"red"}"><strong>${o.g}/${tot}</strong></td><td class="red">${o.r}</td><td>${o.p}</td><td>${rate}</td></tr>`}).join("");
  const note=n<30?`Só ${n} palpite(s) encerrado(s) até agora. Espere pelo menos 30 para tirar conclusões.`:diff<=-5?"O app está acertando menos do que prevê: trate as probabilidades como mais altas do que a realidade.":diff>=5?"O app está acertando mais do que prevê.":"Previsto e real estão próximos.";
  const br=n?brierHTML(brierInfo(done.map(r=>({p:Number(r.prob||0)/100,hit:r.result==="green"})))):"";
- box.innerHTML=`${summary}<div class="tbl-wrap"><table class="tbl c"><tr><th>Dia</th><th>Acertos</th><th>Red</th><th>Aberto</th><th>Taxa</th></tr>${rows}</table></div><div class="market-note" style="font-size:12px">${safe(note)}</div><div class="market-note">Cada jogo conta um palpite: o mercado mais provável do jogo (futebol juntos), gravado pelo app e nunca alterado depois. Os resultados dos dias anteriores são conferidos automaticamente.</div>${br}`
+ box.innerHTML=`${summary}<div class="tbl-wrap"><table class="tbl c"><tr><th>Dia</th><th>Acertos</th><th>Red</th><th>Aberto</th><th>Taxa</th></tr>${rows}</table></div><div class="market-note" style="font-size:12px">${safe(note)}</div><div class="market-note">Cada jogo conta um palpite: o mercado mais provável do jogo (futebol e basquete juntos), gravado pelo app e nunca alterado depois. Os resultados dos dias anteriores são conferidos automaticamente.</div>${br}`
 }
 
 /* CONFERE PALPITES ANTIGOS (dias em que o app não ficou aberto) */
@@ -1689,17 +1637,18 @@ async function load(){
  try{
   const results=await Promise.all(comps.map(async c=>{try{return{games:await fetchScoreboard(c),error:false}}catch(e){return{games:[],error:true}}})),espnGames=results.flatMap(r=>r.games);
   if(myKey!==curKey())return;
-  if(espnGames.length){games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);lastGoodKey=myKey;lastGoodGames=games.slice();saveGamesCache(myKey,games);$("#sourceLabel").textContent="Fonte: ESPN";saveActivePaths();checkGoals();top4Ids().catch(()=>{});if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);return}
+  if(espnGames.length){games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte: ESPN";saveActivePaths();checkGoals();top4Ids().catch(()=>{});if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);return}
   if(sport==="basketball"){
    games=[];$("#sourceLabel").textContent="Fonte: ESPN";
    if(selected==="dupla")renderDupla();
-   else if(results.length&&results.every(r=>r.error)){box.innerHTML='<div class="empty">Não foi possível carregar os jogos de basquete agora.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas";$("#dayBar").classList.remove("has")}
+   else if(results.length&&results.every(r=>r.error)){box.innerHTML='<div class="empty">Não foi possível carregar os jogos de basquete agora.<br>Confira sua conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas";$("#dayBar").classList.remove("has")}
    else renderGames(results.filter(r=>r.error).length);
    return
   }
-  const saved=lastGoodKey===myKey?lastGoodGames:readGamesCache(myKey);
-  if(saved.length){games=saved.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId);$("#sourceLabel").textContent="ESPN sem resposta; últimos jogos válidos";}else{games=[];$("#sourceLabel").textContent="ESPN sem partidas para esta data";}
-  if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);
+  box.innerHTML='<div class="loading">ESPN indisponível. Tentando outra fonte...</div>';
+  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: SportScore";checkGoals();
+   if(selected==="dupla")renderDupla();else renderGames(0)
+  }catch(error){if(myKey!==curKey())return;games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pela ESPN nem pela SportScore.<br>Confira sua conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
 }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
@@ -1707,16 +1656,10 @@ function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classL
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
 $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
-function syncMatchDate(){document.getElementById("matchDate").value=dateISO();document.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("active",x.dataset.day===day))}
-function chooseOffset(n){customDateOffset=n;day=n===0?"today":n===1?"tomorrow":n===-1?"yesterday":"custom";syncMatchDate();games=[];load()}
-document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>chooseOffset(b.dataset.day==="tomorrow"?1:b.dataset.day==="yesterday"?-1:0));
-document.getElementById("prevDate").onclick=()=>chooseOffset(offsetDay()-1);
-document.getElementById("nextDate").onclick=()=>chooseOffset(offsetDay()+1);
-document.getElementById("matchDate").onchange=e=>{if(!e.target.value)return;const [y,m,d]=e.target.value.split("-").map(Number),now=new Date();chooseOffset(Math.round((Date.UTC(y,m-1,d)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000))};
-syncMatchDate();
+document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=b.dataset.day;document.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("active",x===b));games=[];load()});
 
 /* PÁGINA AO VIVO: futebol (gols, escanteios, cartões, chutes no alvo) e basquete (vencedor e total de pontos pelo ritmo e pelo relógio) */
-let liveSport="football";
+let liveSport=settings.liveSport==="basketball"?"basketball":"football";
 let liveGames=[],liveSums=new Map(),liveLoaded=false,liveBusy=false,lastLiveAt=0,liveUpdated=null,liveFullScan=0;
 const liveLastAlert={};
 let liveNotified=read("radarLiveNotified",{});if(!liveNotified||typeof liveNotified!=="object"||Array.isArray(liveNotified))liveNotified={};
@@ -1753,7 +1696,7 @@ function liveScanComps(){
 }
 function liveVisible(){
  const sel=settings[liveCompKey()];
- return liveGames.filter(g=>!sel||sel==="all"||(g.path||g.apiLeaguePath)===sel)
+ return liveGames.filter(g=>!sel||sel==="all"||g.path===sel)
 }
 function liveMinute(g){
  const s=String(g.state||"");
@@ -1838,12 +1781,11 @@ async function liveTick(force){
  try{
   const res=await Promise.all(liveScanComps().map(c=>fetchLiveScoreboard(c).catch(()=>null)));
   const ok=res.filter(Boolean);
-  const fallback=sp==="football"&&!ok.flat().length?await fetchSportScoreOriginal().then(a=>a.filter(g=>g.live)).catch(()=>[]):[];
-  if((ok.length||fallback.length)&&sp===liveSport){
-   const seen=new Map();ok.flat().concat(fallback.filter(g=>g.live)).forEach(g=>{if(!seen.has(g.id))seen.set(g.id,g)});
+  if(ok.length&&sp===liveSport){
+   const seen=new Map();ok.flat().forEach(g=>{if(!seen.has(g.id))seen.set(g.id,g)});
    liveGames=[...seen.values()];liveLoaded=true;liveUpdated=new Date();
    const vis=liveVisible();
-   const sums=await Promise.all(vis.map(g=>!g.path||isBB(g.path)?Promise.resolve(null):liveSummary(g).catch(()=>null)));
+   const sums=await Promise.all(vis.map(g=>isBB(g.path)?Promise.resolve(null):liveSummary(g).catch(()=>null)));
    liveSums=new Map();vis.forEach((g,i)=>{if(sums[i])liveSums.set(String(g.id),sums[i])});
    if(sp===liveSport)checkLiveAlerts()
   }
