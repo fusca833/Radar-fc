@@ -1682,25 +1682,58 @@ function activePaths(){return new Set([...(activeStore[dateKey()]||[]),...(activ
 
 async function load(){
  if(loading){pendingLoad=true;return}
- loading=true;lastLoadAt=Date.now();const box=$("#matches"),myKey=curKey();
+ loading=true;lastLoadAt=Date.now();const box=$("#matches"),myKey=curKey(),requestedDate=dateISO();
  $("#filters").style.display=selected==="dupla"?"none":"flex";
  if(!games.length){box.innerHTML='<div class="loading">Buscando partidas...</div>';$("#dayBar").classList.remove("has")}
  const comps=selected==="all"||selected==="dupla"?allComps():curComps().filter(c=>c.id===selected);
  try{
-  const results=await Promise.all(comps.map(async c=>{try{return{games:await fetchScoreboard(c),error:false}}catch(e){return{games:[],error:true}}})),espnGames=results.flatMap(r=>r.games);
+  const results=await Promise.all(comps.map(async c=>{try{return{games:await fetchScoreboard(c),error:false}}catch(e){return{games:[],error:true}}}));
+  let espnGames=results.flatMap(r=>r.games);
   if(myKey!==curKey())return;
-  if(espnGames.length){games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);lastGoodKey=myKey;lastGoodGames=games.slice();saveGamesCache(myKey,games);$("#sourceLabel").textContent="Fonte: ESPN";saveActivePaths();checkGoals();top4Ids().catch(()=>{});if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);return}
   if(sport==="basketball"){
-   games=[];$("#sourceLabel").textContent="Fonte: ESPN";
-   if(selected==="dupla")renderDupla();
-   else if(results.length&&results.every(r=>r.error)){box.innerHTML='<div class="empty">Não foi possível carregar os jogos de basquete agora.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas";$("#dayBar").classList.remove("has")}
-   else renderGames(results.filter(r=>r.error).length);
+   games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);
+   $("#sourceLabel").textContent="Fonte: ESPN";
+   if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);
    return
   }
-  const saved=lastGoodKey===myKey?lastGoodGames:readGamesCache(myKey);
-  if(saved.length){games=saved.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId);$("#sourceLabel").textContent="ESPN sem resposta; últimos jogos válidos";}else{games=[];$("#sourceLabel").textContent="ESPN sem partidas para esta data";}
+  /* COMPLEMENTO DE FONTES: consulta outras fontes para a MESMA data escolhida,
+     sem substituir a ESPN e mantendo o filtro das competições selecionadas. */
+  const fallbackResults=await Promise.allSettled([
+   fetchSportScoreOriginal(),
+   fetchSportsDB(),
+   fetchOpenLiga(),
+   fetchApiFootball(selected,requestedDate),
+   fetchFootballData()
+  ]);
+  if(myKey!==curKey())return;
+  const extras=fallbackResults.flatMap(x=>x.status==="fulfilled"&&Array.isArray(x.value)?x.value:[]);
+  const wanted=requestedDate.replace(/-/g,"");
+  const allowed=extras.filter(g=>{
+   if(!g||!g.home||!g.away)return false;
+   if(g.path&&selected!=="all"&&selected!=="dupla"&&!comps.some(c=>c.path===g.path))return false;
+   if(!g.path&&!sportLeagueAllowed(g.league))return false;
+   const gd=dateFromISO(g.date);
+   return !gd||gd===wanted;
+  });
+  const merged=new Map();
+  espnGames.forEach(g=>merged.set("espn-"+g.id,g));
+  allowed.forEach(g=>{
+   const key=norm(g.league)+"|"+norm(g.home)+"|"+norm(g.away)+"|"+String(g.date||"").slice(0,10);
+   if(![...merged.values()].some(x=>norm(x.league)===norm(g.league)&&norm(x.home)===norm(g.home)&&norm(x.away)===norm(g.away)&&String(x.date||"").slice(0,10)===String(g.date||"").slice(0,10)))merged.set(key,g);
+  });
+  games=[...merged.values()].sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);
+  if(espnGames.length){
+   lastGoodKey=myKey;lastGoodGames=espnGames.slice();saveGamesCache(myKey,espnGames);saveActivePaths();
+  }
+  const used=[...new Set(games.map(g=>g.source||"ESPN"))];
+  $("#sourceLabel").textContent=used.length?"Fontes: "+used.join(" + "):"ESPN e fontes alternativas sem partidas";
+  checkGoals();top4Ids().catch(()=>{});
   if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);
- }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
+ }catch(e){
+  box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'
+ }finally{
+  loading=false;if(pendingLoad){pendingLoad=false;load()}
+ }
 }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
 function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}}
