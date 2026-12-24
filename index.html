@@ -341,10 +341,10 @@ function readGamesCache(key){
  const all=read("radarGamesCache",{});
  const item=all&&all[key];
  if(!item||!Array.isArray(item.games)||!item.games.length||Date.now()-item.savedAt>GAMES_CACHE_TTL)return [];
- return item.games;
+ return item.games.filter(g=>sportLeagueAllowed(g.league));
 }
 function saveGamesCache(key,list){
- if(!Array.isArray(list)||!list.length)return;
+ if(!Array.isArray(list)||!list.length)return;\n list=list.filter(g=>sportLeagueAllowed(g.league));if(!list.length)return;
  const all=read("radarGamesCache",{});
  all[key]={savedAt:Date.now(),games:list};
  const keys=Object.keys(all).sort((a,b)=>(all[a]?.savedAt||0)-(all[b]?.savedAt||0));
