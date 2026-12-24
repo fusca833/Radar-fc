@@ -334,6 +334,7 @@ function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&
 let settings=read("radarSettings",{});if(!settings||typeof settings!=="object"||Array.isArray(settings))settings={};
 settings.sport=settings.liveSport=settings.alvSport="football";
 const curKey=()=>sport+"|"+selected+"|"+dateISO();
+let lastGoodKey="",lastGoodGames=[];
 
 /* CACHE DO HISTÓRICO (localStorage, 3 horas) */
 const HIST_TTL=3*3600000,MIN_SAMPLE=5,HIST_N=15,VENUE_MIN=4,VENUE_W=0.6;
@@ -1671,7 +1672,7 @@ async function load(){
  try{
   const results=await Promise.all(comps.map(async c=>{try{return{games:await fetchScoreboard(c),error:false}}catch(e){return{games:[],error:true}}})),espnGames=results.flatMap(r=>r.games);
   if(myKey!==curKey())return;
-  if(espnGames.length){games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte: ESPN";saveActivePaths();checkGoals();top4Ids().catch(()=>{});if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);return}
+  if(espnGames.length){games=espnGames.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);lastGoodKey=myKey;lastGoodGames=games.slice();$("#sourceLabel").textContent="Fonte: ESPN";saveActivePaths();checkGoals();top4Ids().catch(()=>{});if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);return}
   if(sport==="basketball"){
    games=[];$("#sourceLabel").textContent="Fonte: ESPN";
    if(selected==="dupla")renderDupla();
@@ -1680,9 +1681,9 @@ async function load(){
    return
   }
   box.innerHTML='<div class="loading">Tentando fontes alternativas...</div>';
-  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: SportScore";checkGoals();
+  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;if(alternative.length){games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);lastGoodKey=myKey;lastGoodGames=games.slice();$("#sourceLabel").textContent="Fonte alternativa: SportScore";checkGoals()}else if(lastGoodKey===myKey&&lastGoodGames.length){games=lastGoodGames.slice();$("#sourceLabel").textContent="Dados anteriores mantidos; fontes temporariamente sem resposta";}else{games=[];$("#sourceLabel").textContent="Fonte alternativa: SportScore"}
    if(selected==="dupla")renderDupla();else renderGames(0)
-  }catch(error){console.warn("Radar FC: fontes alternativas",error);if(myKey!==curKey())return;games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pelas fontes disponíveis.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}
+  }catch(error){console.warn("Radar FC: fontes alternativas",error);if(myKey!==curKey())return;if(lastGoodKey===myKey&&lastGoodGames.length){games=lastGoodGames.slice();$("#sourceLabel").textContent="Dados anteriores mantidos; fontes temporariamente indisponíveis";if(selected==="dupla")renderDupla();else renderGames(0)}else{games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pelas fontes disponíveis.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}}
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
 }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
