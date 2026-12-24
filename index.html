@@ -437,10 +437,10 @@ function dateFromISO(value){const d=new Date(value);if(Number.isNaN(d.getTime())
 const SPORT_SCORE_URL="https://sportscore.com/api/v1/fixtures/";
 function sportLeagueAllowed(name){
  const n=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
- if(!n||/\b(u ?1[789]|u ?2[0-3]|under ?1[789]|youth|junior|reserve|academy|women|feminino|femenino)\b/i.test(n))return false;
+ if(!n||/\b(u ?1[789]|u ?2[0-3]|under ?1[789]|youth|junior|reserve|academy)\b/i.test(n))return false;
  const aliases={bra:["brasileirao serie a","brazilian serie a","serie a brazil","campeonato brasileiro serie a"],bra2:["brasileirao serie b","brazilian serie b","serie b brazil","campeonato brasileiro serie b"],cdb:["copa do brasil","brazil cup"],lib:["conmebol libertadores","copa libertadores","libertadores"],sul:["conmebol sudamericana","copa sudamericana","sudamericana"],eng:["english premier league","premier league"],esp:["la liga","laliga","spanish la liga"],ita:["italian serie a","serie a italy"],ger:["german bundesliga","bundesliga"],fra:["ligue 1","french ligue 1"],por:["primeira liga","liga portugal","portuguese league"],ned:["eredivisie"],mls:["major league soccer","mls"],ucl:["uefa champions league","champions league"],uel:["uefa europa league","europa league"],tur:["super lig","turkish super lig"],ksa:["saudi pro league","saudi professional league"],arg:["argentina primera division","liga profesional argentina"],mex:["liga mx","mexican primera division"],eng2:["english championship","championship"],fac:["fa cup","english fa cup"],cdr:["copa del rey"],coppa:["coppa italia"],dfb:["dfb pokal","german cup"],sco:["scottish premiership"],bel:["belgian pro league","jupiler pro league"],uecl:["uefa conference league","conference league"]};
  const allowed=(selected==="all"||selected==="dupla")?FB_COMPS.filter(c=>c.path):FB_COMPS.filter(c=>c.id===selected);
- return allowed.some(c=>(aliases[c.id]||[]).some(a=>n===a||n.startsWith(a+" ")||n.endsWith(" "+a)));
+ return allowed.some(c=>{const official=String(c.name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();return n===official||(aliases[c.id]||[]).some(a=>n===a||n.startsWith(a+" ")||n.endsWith(" "+a))});
 }
 function parseSportMatch(m,index){const status=String(m.status||"").toLowerCase(),live=["live","inprogress","in_progress","playing","1h","2h","ht"].includes(status),completed=["finished","completed","ft","ended"].includes(status);return{id:"sport-"+index+"-"+String(m.home||"").replace(/\W/g,""),league:m.competition||"Futebol",path:null,home:m.home||"Time a definir",away:m.away||"Time a definir",homeLogo:m.home_logo||"",awayLogo:m.away_logo||"",hs:m.home_score??"-",as:m.away_score??"-",live,completed,state:live?"AO VIVO":completed?"Encerrado":m.status_text||"Agendado",date:m.time||"",source:"SportScore"}}
 async function fetchSportScore(){const requested=dateISO();const response=await fetch(SPORT_SCORE_URL+"?sport=football&date="+requested+"&limit=100",{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error("SportScore HTTP "+response.status);const data=await response.json();if(!Array.isArray(data.matches))throw Error("Formato inesperado");return data.matches.filter(m=>sportLeagueAllowed(m.competition)&&dateFromISO(m.time)===requested).map(parseSportMatch)}
@@ -1285,7 +1285,7 @@ function renderMultiBox(){
    Futebol: só chance dupla / +1,5 / −3,5 gols (sem vitória seca). Basquete: vencedor, total de pontos ou handicap (NBA, WNBA e G League).
    Entram os 2 jogos com as MAIORES probabilidades do dia. A escolha fica gravada no dia. */
 const ALV_MIN=70,ALV_SAMPLE=8;
-let alvDay="today",alvSport=settings.alvSport==="basketball"?"basketball":"football",alvBusy=false,alvCache={dk:"",sp:"",t:0,list:[]};
+let alvDay="today",alvSport="football",alvBusy=false,alvCache={dk:"",sp:"",t:0,list:[]};
 const alvOff=()=>alvDay==="tomorrow"?1:0;
 const alvIsBB=()=>alvSport==="basketball";
 const alvKey=()=>dateKey(alvOff())+(alvIsBB()?"vb":"v");
