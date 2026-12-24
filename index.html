@@ -186,7 +186,7 @@ body.on-radar #dayBar.has{display:block}
   <div class="section"><h3>📅 Histórico do dia</h3></div>
   <div class="panel" id="duplaHistoryList"><div class="empty">Nenhuma múltipla neste dia.</div></div>
  </div>
- <footer>Dados esportivos fornecidos pela ESPN, API-Football, SportScore, TheSportsDB e OpenLigaDB.<br>Estatísticas dependem da disponibilidade da fonte.<br>Atualização automática a cada 15 segundos com jogos ao vivo (60 segundos sem jogos ao vivo).<br><a href="https://sportscore.com" target="_blank" rel="noopener" style="color:var(--mu)">Powered by SportScore</a></footer>
+ <footer>Dados esportivos fornecidos pela ESPN e SportScore.<br>Estatísticas dependem da disponibilidade da fonte.<br>Atualização automática a cada 15 segundos com jogos ao vivo (60 segundos sem jogos ao vivo).<br><a href="https://sportscore.com" target="_blank" rel="noopener" style="color:var(--mu)">Powered by SportScore</a></footer>
 </section>
 <section class="page" id="live">
  <div class="hero"><h2 id="liveHeroTitle">📡 Ao Vivo · Futebol</h2><p id="liveHeroText">Chance de gols, escanteios, cartões e chutes no alvo nos jogos de futebol que estão rolando agora. Atualiza sozinho a cada 20 segundos.</p></div>
@@ -469,12 +469,7 @@ async function fetchFootballData(){
  });
 }
 async function fetchSportScore(){
- try{const fd=await fetchFootballData();if(fd.length)return fd}catch(e){console.warn("Football-Data",e)}
- try{const api=await fetchApiFootball();if(api.length)return api;const others=await Promise.allSettled([fetchSportsDB(),fetchSportScoreOriginal(),fetchOpenLiga()]);return others.find(r=>r.status==="fulfilled"&&r.value.length)?.value||api}catch(e){console.warn(e)}
- const results=await Promise.allSettled([fetchSportsDB(),fetchSportScoreOriginal(),fetchOpenLiga()]);
- for(const r of results)if(r.status==="fulfilled"&&r.value.length)return r.value;
- if(results.some(r=>r.status==="fulfilled"))return [];
- throw Error(results.map(r=>String(r.reason)).join("; "));
+ return await fetchSportScoreOriginal();
 }
 
 /* LIMITADOR DE CONSULTAS (no máximo 6 ao mesmo tempo, para o app não travar na aba "Todas") */
@@ -1685,7 +1680,7 @@ async function load(){
    return
   }
   box.innerHTML='<div class="loading">Tentando fontes alternativas...</div>';
-  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: "+(alternative[0]?.source||"API-Football / SportScore / TheSportsDB");checkGoals();
+  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);$("#sourceLabel").textContent="Fonte alternativa: SportScore;checkGoals();
    if(selected==="dupla")renderDupla();else renderGames(0)
   }catch(error){console.warn("Radar FC: fontes alternativas",error);if(myKey!==curKey())return;games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pelas fontes disponíveis.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
@@ -1826,7 +1821,7 @@ async function liveTick(force){
  try{
   const res=await Promise.all(liveScanComps().map(c=>fetchLiveScoreboard(c).catch(()=>null)));
   const ok=res.filter(Boolean);
-  const fallback=sp!=="basketball"&&!ok.flat().length?await fetchApiFootball("all",dateISO(0)).catch(()=>[]):[];
+  const fallback=sp==="football"&&!ok.flat().length?await fetchSportScoreOriginal().then(a=>a.filter(g=>g.live)).catch(()=>[]):[];
   if((ok.length||fallback.length)&&sp===liveSport){
    const seen=new Map();ok.flat().concat(fallback.filter(g=>g.live)).forEach(g=>{if(!seen.has(g.id))seen.set(g.id,g)});
    liveGames=[...seen.values()];liveLoaded=true;liveUpdated=new Date();
