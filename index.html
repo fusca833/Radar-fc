@@ -341,11 +341,11 @@ function readGamesCache(key){
  const all=read("radarGamesCache",{});
  const item=all&&all[key];
  if(!item||!Array.isArray(item.games)||!item.games.length||Date.now()-item.savedAt>GAMES_CACHE_TTL)return [];
- return item.games.filter(g=>sportLeagueAllowed(g.league));
+ return item.games.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId&&competitions.some(c=>c.path===g.path));
 }
 function saveGamesCache(key,list){
  if(!Array.isArray(list)||!list.length)return;
- list=list.filter(g=>sportLeagueAllowed(g.league));if(!list.length)return;
+ list=list.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId&&competitions.some(c=>c.path===g.path));if(!list.length)return;
  const all=read("radarGamesCache",{});
  all[key]={savedAt:Date.now(),games:list};
  const keys=Object.keys(all).sort((a,b)=>(all[a]?.savedAt||0)-(all[b]?.savedAt||0));
@@ -421,7 +421,7 @@ function getTeamLogo(t){return t?.logo||t?.logos?.[0]?.href||""}
 function getStatus(e,c){const t=(c.status||e.status||{}).type||{},state=String(t.state||"").toLowerCase(),description=String(t.shortDetail||t.description||"");if(t.completed===true||state==="post")return{label:"Encerrado",live:false,completed:true};if(state==="in")return{label:description||"AO VIVO",live:true,completed:false};return{label:description||"Agendado",live:false,completed:false}}
 function parseEvent(e,league,path){
  const c=e.competitions?.[0]||{},teams=c.competitors||[],h=teams.find(t=>t.homeAway==="home")||teams[0]||{},a=teams.find(t=>t.homeAway==="away")||teams[1]||{},status=getStatus(e,c);
- return{id:String(e.id),league,path,home:h.team?.displayName||h.team?.name||"Time a definir",away:a.team?.displayName||a.team?.name||"Time a definir",homeId:h.team?.id,awayId:a.team?.id,homeLogo:getTeamLogo(h.team),awayLogo:getTeamLogo(a.team),hs:h.score?.displayValue??h.score??"-",as:a.score?.displayValue??a.score??"-",live:status.live,completed:status.completed,state:status.label,date:e.date};
+ return{id:String(e.id),league,path,source:"ESPN",home:h.team?.displayName||h.team?.name||"Time a definir",away:a.team?.displayName||a.team?.name||"Time a definir",homeId:h.team?.id,awayId:a.team?.id,homeLogo:getTeamLogo(h.team),awayLogo:getTeamLogo(a.team),hs:h.score?.displayValue??h.score??"-",as:a.score?.displayValue??a.score??"-",live:status.live,completed:status.completed,state:status.label,date:e.date};
 }
 function renderLeagues(){
  const options=[{id:"dupla",name:"🎯 Múltipla do Dia"},...curComps()];
@@ -1697,10 +1697,9 @@ async function load(){
    else renderGames(results.filter(r=>r.error).length);
    return
   }
-  box.innerHTML='<div class="loading">Tentando fontes alternativas...</div>';
-  try{const alternative=await fetchSportScore();if(myKey!==curKey())return;if(alternative.length){games=alternative.sort((a,b)=>a.live===b.live?new Date(a.date)-new Date(b.date):a.live?-1:1);lastGoodKey=myKey;lastGoodGames=games.slice();saveGamesCache(myKey,games);$("#sourceLabel").textContent="Fonte alternativa: SportScore";checkGoals()}else if(lastGoodKey===myKey&&lastGoodGames.length){games=lastGoodGames.slice();$("#sourceLabel").textContent="Dados anteriores mantidos; fontes temporariamente sem resposta";}else{const saved=lastGoodKey===myKey&&lastGoodGames.length?lastGoodGames:readGamesCache(myKey);if(saved.length){games=saved.slice();lastGoodKey=myKey;lastGoodGames=games.slice();$("#sourceLabel").textContent="Jogos salvos; fontes sem resposta"}else{games=[];$("#sourceLabel").textContent="Fonte alternativa: SportScore"}}
-   if(selected==="dupla")renderDupla();else renderGames(0)
-  }catch(error){console.warn("Radar FC: fontes alternativas",error);if(myKey!==curKey())return;if(lastGoodKey===myKey&&lastGoodGames.length){games=lastGoodGames.slice();$("#sourceLabel").textContent="Dados anteriores mantidos; fontes temporariamente indisponíveis";if(selected==="dupla")renderDupla();else renderGames(0)}else{const saved=readGamesCache(myKey);if(saved.length){games=saved.slice();lastGoodKey=myKey;lastGoodGames=games.slice();$("#sourceLabel").textContent="Jogos salvos; fontes indisponíveis";if(selected==="dupla")renderDupla();else renderGames(0);return}games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pelas fontes disponíveis.<br>Se abriu o HTML diretamente, tente hospedá-lo em HTTPS. Confira a conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}}
+  const saved=lastGoodKey===myKey?lastGoodGames:readGamesCache(myKey);
+  if(saved.length){games=saved.filter(g=>g.source==="ESPN"&&g.path&&g.homeId&&g.awayId);$("#sourceLabel").textContent="ESPN sem resposta; últimos jogos válidos";}else{games=[];$("#sourceLabel").textContent="ESPN sem partidas para esta data";}
+  if(selected==="dupla")renderDupla();else renderGames(results.filter(r=>r.error).length);
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
 }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
