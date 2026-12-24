@@ -458,7 +458,18 @@ async function fetchApiFootball(league=selected, requested=dateISO()){
  });
 }
 
+async function fetchFootballData(){
+ const d=dateISO(),url='./data/football-data/'+d+'.json?t='+Math.floor(Date.now()/60000);
+ const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error("Football-Data HTTP "+r.status);
+ const data=await r.json();if(!Array.isArray(data.matches))throw Error("Football-Data: resposta inválida");
+ return data.matches.filter(m=>m.utcDate&&dateFromISO(m.utcDate)===d.replace(/-/g,"")&&m.homeTeam&&m.awayTeam).filter(m=>sportLeagueAllowed(m.competition?.name)).map(m=>{
+ const status=String(m.status||"").toUpperCase(),completed=["FINISHED","AWARDED"].includes(status),live=["IN_PLAY","PAUSED","LIVE","EXTRA_TIME","PENALTY_SHOOTOUT"].includes(status),score=m.score?.fullTime||{};
+ return {id:"fd-"+m.id,league:m.competition?.name||"Futebol",path:null,home:m.homeTeam.name||"A definir",away:m.awayTeam.name||"A definir",homeLogo:m.homeTeam.crest||"",awayLogo:m.awayTeam.crest||"",hs:score.home??"-",as:score.away??"-",live,completed,state:completed?"Encerrado":live?"AO VIVO":status==="TIMED"?"Agendado":status,date:m.utcDate,source:"Football-Data.org"};
+ });
+}
 async function fetchSportScore(){
+ try{const fd=await fetchFootballData();if(fd.length)return fd}catch(e){console.warn("Football-Data",e)}
  try{const api=await fetchApiFootball();if(api.length)return api;const others=await Promise.allSettled([fetchSportsDB(),fetchSportScoreOriginal(),fetchOpenLiga()]);return others.find(r=>r.status==="fulfilled"&&r.value.length)?.value||api}catch(e){console.warn(e)}
  const results=await Promise.allSettled([fetchSportsDB(),fetchSportScoreOriginal(),fetchOpenLiga()]);
  for(const r of results)if(r.status==="fulfilled"&&r.value.length)return r.value;
