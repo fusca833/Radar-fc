@@ -333,7 +333,7 @@ const pn=v=>{const n=parseFloat(String(v).trim().replace(",","."));return Number
 function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let settings=read("radarSettings",{});if(!settings||typeof settings!=="object"||Array.isArray(settings))settings={};
 settings.sport=settings.liveSport=settings.alvSport="football";
-const curKey=()=>sport+"|"+selected+"|"+day;
+const curKey=()=>sport+"|"+selected+"|"+dateISO();
 
 /* CACHE DO HISTÓRICO (localStorage, 3 horas) */
 const HIST_TTL=3*3600000,MIN_SAMPLE=5,HIST_N=15,VENUE_MIN=4,VENUE_W=0.6;
@@ -397,7 +397,7 @@ document.querySelectorAll("[data-sport]").forEach(b=>b.onclick=()=>{if(sport!==b
 function dateKey(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
 let customDateOffset=0;
 function offsetDay(){return day==="custom"?customDateOffset:day==="tomorrow"?1:day==="yesterday"?-1:0}
-function dateISO(){return dateKey(offsetDay()).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")}
+function dateISO(off=offsetDay()){return dateKey(off).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")}
 function getScore(v){if(v===null||v===undefined)return NaN;const n=Number(typeof v==="object"?(v.value??v.displayValue):v);return Number.isFinite(n)?n:NaN}
 function getTeamLogo(t){return t?.logo||t?.logos?.[0]?.href||""}
 function getStatus(e,c){const t=(c.status||e.status||{}).type||{},state=String(t.state||"").toLowerCase(),description=String(t.shortDetail||t.description||"");if(t.completed===true||state==="post")return{label:"Encerrado",live:false,completed:true};if(state==="in")return{label:description||"AO VIVO",live:true,completed:false};return{label:description||"Agendado",live:false,completed:false}}
@@ -445,7 +445,8 @@ async function fetchOpenLiga(){
  return d.filter(m=>dateFromISO(m.matchDateTimeUTC)===dateKey(offsetDay())&&sportLeagueAllowed("Bundesliga")).map(m=>{const score=(m.matchResults||[]).find(x=>x.resultTypeID===2);return {id:"oldb-"+m.matchID,league:"Bundesliga",path:null,home:m.team1.teamName,away:m.team2.teamName,homeLogo:m.team1.teamIconUrl,awayLogo:m.team2.teamIconUrl,hs:score?.pointsTeam1??"-",as:score?.pointsTeam2??"-",live:false,completed:m.matchIsFinished,state:m.matchIsFinished?"Encerrado":"Agendado",date:m.matchDateTimeUTC,source:"OpenLigaDB"}})
 }
 async function fetchApiFootball(league=selected, requested=dateISO()){
- const r=await fetch('./data/jogos.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+ let r=await fetch('./data/jogos/'+requested+'.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)r=await fetch('./data/jogos.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw Error('API-Football HTTP '+r.status);
  const d=await r.json();
  if(!Array.isArray(d.response)||Object.keys(d.errors||{}).length)throw Error('API-Football: resposta inválida');
