@@ -169,6 +169,7 @@ body.on-radar #dayBar.has{display:block}
   <input id="search" type="search" placeholder="🔍 Buscar time..." autocomplete="off" autocapitalize="off">
   <button id="liveBtn">🔴 Só ao vivo</button>
   <button id="favBtn">🔥 Top 4 · 80%+</button>
+  <button id="favTeamsBtn">⭐ Favoritos</button>
   <button id="alertBtn">🔔 Avisos de gol: OFF</button>
  </div>
  <div class="section"><h3 id="title">Partidas</h3><span class="muted" id="count"></span></div>
@@ -224,13 +225,14 @@ body.on-radar #dayBar.has{display:block}
  <div class="detail-back"><button id="backToRadar">← Voltar</button><span class="muted">DETALHES DA PARTIDA</span></div>
  <div id="detailHeader"></div>
  <div class="detail-tabs">
-  <button class="active" data-tab="details">Detalhes</button><button data-tab="tips">Tips</button><button data-tab="stats">Stats</button><button data-tab="table">Tabela</button><button data-tab="lineups">Escalações</button>
+  <button class="active" data-tab="details">Detalhes</button><button data-tab="tips">Tips</button><button data-tab="stats">Stats</button><button data-tab="table">Tabela</button><button data-tab="lineups">Escalações</button><button data-tab="absences">Desfalques</button>
  </div>
  <section class="detail-panel active" id="tab-details"></section>
  <section class="detail-panel" id="tab-tips"></section>
  <section class="detail-panel" id="tab-stats"></section>
  <section class="detail-panel" id="tab-table"></section>
  <section class="detail-panel" id="tab-lineups"></section>
+ <section class="detail-panel" id="tab-absences"></section>
 </section>
 <section class="page" id="controle">
  <div class="hero"><h2>📊 Meu Controle</h2><p>Acompanhe seus registros, sua banca e sua evolução.</p></div>
@@ -313,6 +315,20 @@ body.on-radar #dayBar.has{display:block}
   <button class="full" id="newsRefresh">↻ Atualizar notícias</button>
   <div id="newsContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para carregar as notícias.</div></div>
  </div>
+ <div class="section"><h3>⭐ Meus clubes favoritos</h3></div>
+ <div class="panel">
+  <label for="favoriteCompSelect">Campeonato</label><select id="favoriteCompSelect"></select>
+  <label for="favoriteTeamSelect">Clube</label><select id="favoriteTeamSelect"><option value="">Escolha um campeonato</option></select>
+  <button class="full" id="favoriteAddBtn">⭐ Adicionar aos favoritos</button>
+  <button class="full" id="favoriteFilterBtn" style="margin-top:8px">Ver jogos dos meus favoritos</button>
+  <div id="favoriteList" style="margin-top:12px"><div class="empty">Você ainda não adicionou clubes.</div></div>
+ </div>
+ <div class="section"><h3>🥇 Artilheiros</h3></div>
+ <div class="panel">
+  <label for="scorerCompSelect">Campeonato</label><select id="scorerCompSelect"></select>
+  <button class="full" id="scorerRefresh">↻ Atualizar artilheiros</button>
+  <div id="scorerContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para consultar os goleadores.</div></div>
+ </div>
 
 </section>
 </main>
@@ -350,7 +366,9 @@ let sport="football";
 const curComps=()=>FB_COMPS;
 const allComps=()=>FB_COMPS.filter(c=>c.path);
 let selected="all",day="today",customDate="",games=[],loading=false,currentMatch=null,currentHistHome=[],currentHistAway=[],currentLiveSummary=null,currentStandings=null,currentH2H=[];
-let searchText="",onlyLive=false,top4Only=false,top4Token=0,top4P=null,lastFailed=0,pageBefore="radar",lastLoadAt=0,pendingLoad=false;
+let searchText="",onlyLive=false,top4Only=false,favTeamsOnly=false,top4Token=0,top4P=null,lastFailed=0,pageBefore="radar",lastLoadAt=0,pendingLoad=false;
+let favoriteTeams=read("radarFavoriteTeams",[]);if(!Array.isArray(favoriteTeams))favoriteTeams=[];
+let favoriteTeamOptions=[],currentAbsences=[];
 const historyCache=new Map(),standCache=new Map(),$=s=>document.querySelector(s);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
 const store=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch(e){}};
@@ -630,20 +648,23 @@ function rostersHTML(summary){
  return`<div class="panel"><h3>👥 Escalações</h3><div class="history">${sorted.map(col).join("")}</div></div>`
 }
 
+function isFavoriteTeam(id){return favoriteTeams.some(t=>String(t.id)===String(id))}
+function toggleFavoriteTeam(team){if(!team||!team.id)return;const id=String(team.id),i=favoriteTeams.findIndex(t=>String(t.id)===id);if(i>=0)favoriteTeams.splice(i,1);else favoriteTeams.push({id,name:team.name||"Clube",logo:team.logo||"",comp:team.comp||""});store("radarFavoriteTeams",favoriteTeams);renderFavoriteList();if(currentMatch)renderMatchFavoriteButtons(currentMatch);if(favTeamsOnly&&!loading)renderGames(lastFailed)}
+function renderMatchFavoriteButtons(g){const box=$("#matchFavoriteActions");if(!box)return;box.innerHTML=[{id:g.homeId,name:g.home,logo:g.homeLogo},{id:g.awayId,name:g.away,logo:g.awayLogo}].filter(t=>t.id).map(t=>`<button type="button" data-fav-team="${safe(t.id)}">${isFavoriteTeam(t.id)?"★ Remover":"☆ Favoritar"} ${safe(t.name)}</button>`).join(" ");box.querySelectorAll("[data-fav-team]").forEach(b=>b.onclick=()=>{const t=[{id:g.homeId,name:g.home,logo:g.homeLogo},{id:g.awayId,name:g.away,logo:g.awayLogo}].find(x=>String(x.id)===b.dataset.favTeam);toggleFavoriteTeam(t)})}
 function renderDetailHeader(g){
  const date=formatDate(g.date);
- $("#detailHeader").innerHTML=`<div class="detail-hero"><div class="detail-league">${safe(g.league)}</div><div class="detail-score"><div class="detail-team">${g.homeLogo?`<img src="${safe(g.homeLogo)}" alt="">`:""}${safe(g.home)}</div><div class="detail-result">${safe(g.hs)} : ${safe(g.as)}</div><div class="detail-team">${g.awayLogo?`<img src="${safe(g.awayLogo)}" alt="">`:""}${safe(g.away)}</div></div><div class="detail-state">${g.live?'<span class="status-live"><span class="live-dot"></span>AO VIVO</span>':safe(g.state)} · ${safe(date)}</div></div>`
+ $("#detailHeader").innerHTML=`<div class="detail-hero"><div class="detail-league">${safe(g.league)}</div><div class="detail-score"><div class="detail-team">${g.homeLogo?`<img src="${safe(g.homeLogo)}" alt="">`:""}${safe(g.home)}</div><div class="detail-result">${safe(g.hs)} : ${safe(g.as)}</div><div class="detail-team">${g.awayLogo?`<img src="${safe(g.awayLogo)}" alt="">`:""}${safe(g.away)}</div></div><div class="detail-state">${g.live?'<span class="status-live"><span class="live-dot"></span>AO VIVO</span>':safe(g.state)} · ${safe(date)}</div><div id="matchFavoriteActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div></div>`;renderMatchFavoriteButtons(g)
 }
 async function openMatch(g){
  const curPage=document.querySelector(".page.active");if(curPage&&curPage.id!=="matchPage")pageBefore=curPage.id;
- currentMatch=g;currentHistHome=[];currentHistAway=[];currentLiveSummary=null;currentStandings=null;currentH2H=[];showPage("matchPage");window.scrollTo(0,0);
+ currentMatch=g;currentHistHome=[];currentHistAway=[];currentLiveSummary=null;currentStandings=null;currentH2H=[];currentAbsences=[];showPage("matchPage");window.scrollTo(0,0);
  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab==="details"));document.querySelectorAll(".detail-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-details"));
  const date=formatDate(g.date);renderDetailHeader(g);
  $("#tab-details").innerHTML=`<div class="panel"><h3>📋 Informações da partida</h3><div class="info-row"><span>Competição</span><strong>${safe(g.league)}</strong></div><div class="info-row"><span>Mandante</span><strong>${safe(g.home)}</strong></div><div class="info-row"><span>Visitante</span><strong>${safe(g.away)}</strong></div><div class="info-row"><span>Data e horário</span><strong>${safe(date)}</strong></div><div class="info-row"><span>Status</span><strong>${safe(g.state)}</strong></div><div class="info-row"><span>Fonte</span><strong>${safe(g.source||"ESPN")}</strong></div></div><div class="panel"><h3>ℹ️ Sobre os dados</h3><p class="muted" style="line-height:1.7">As informações são carregadas conforme a disponibilidade dos provedores esportivos. Partidas futuras podem não ter estatísticas ao vivo.</p></div>`;
- $("#tab-tips").innerHTML='<div class="panel"><div class="loading">Calculando frequências históricas...</div></div>';$("#tab-stats").innerHTML='<div class="panel"><div class="loading">Carregando estatísticas...</div></div>';$("#tab-table").innerHTML='<div class="panel"><div class="loading">Carregando classificação...</div></div>';$("#tab-lineups").innerHTML='<div class="panel"><div class="loading">Carregando escalações...</div></div>';
+ $("#tab-tips").innerHTML='<div class="panel"><div class="loading">Calculando frequências históricas...</div></div>';$("#tab-stats").innerHTML='<div class="panel"><div class="loading">Carregando estatísticas...</div></div>';$("#tab-table").innerHTML='<div class="panel"><div class="loading">Carregando classificação...</div></div>';$("#tab-lineups").innerHTML='<div class="panel"><div class="loading">Carregando escalações...</div></div>';$("#tab-absences").innerHTML='<div class="panel"><div class="loading">Consultando desfalques divulgados pela fonte...</div></div>';
  const tasks=[];
  if(g.homeId&&g.awayId&&g.path)tasks.push(Promise.all([teamAll(g.path,g.homeId),teamAll(g.path,g.awayId)]).then(v=>{currentHistHome=v[0].slice(0,HIST_N);currentHistAway=v[1].slice(0,HIST_N);currentH2H=v[0].filter(x=>String(x.opponentId)===String(g.awayId))}).catch(()=>{}));
- if(g.path&&g.source!=="SportScore"){tasks.push(fetchLiveSummary(g).then(v=>currentLiveSummary=v).catch(()=>{}));tasks.push(fetchStandings(g).then(v=>currentStandings=v).catch(()=>{}))}
+ if(g.path&&g.source!=="SportScore"){tasks.push(fetchLiveSummary(g).then(v=>currentLiveSummary=v).catch(()=>{}));tasks.push(fetchStandings(g).then(v=>currentStandings=v).catch(()=>{}));tasks.push(fetchMatchAbsences(g).then(v=>currentAbsences=v).catch(()=>{}))}
  await Promise.all(tasks);if(currentMatch?.id!==g.id)return;renderDetailTabs()
 }
 /* atualiza sozinho a partida aberta quando ela está ao vivo */
@@ -863,6 +884,7 @@ function renderDetailTabs(){
    </div>
   </div>`;
  $("#tab-table").innerHTML=standingsHTML(currentStandings,g)+h2hHTML(g);
+ $("#tab-absences").innerHTML=absencesHTML(currentAbsences,g);
  }
 
 function matchHTML(g,extra=""){return`<article class="match ${g.live?"live-match":""} ${extra}" data-id="${safe(g.id)}" role="button" tabindex="0"><div class="match-top"><span>${safe(g.league)}</span><span class="${g.live?"status-live":""}">${g.live?'<span class="live-dot"></span>':""}${safe(g.state)}</span></div><div class="teams">${teamHTML(g.home,g.homeLogo)}<div class="score">${safe(g.hs)}</div>${teamHTML(g.away,g.awayLogo)}<div class="score">${safe(g.as)}</div></div><div class="meta">${safe(formatDate(g.date))}</div><div class="tap-hint"><span>Toque para abrir a partida</span><strong>VER DETALHES →</strong></div></article>`}
@@ -1468,7 +1490,7 @@ function renderDupla(){
 }
 function visibleGames(){
  const q=norm(searchText.trim());
- return games.filter(g=>(!onlyLive||g.live)&&(!q||norm(g.home).includes(q)||norm(g.away).includes(q)))
+ return games.filter(g=>(!onlyLive||g.live)&&(!favTeamsOnly||favoriteTeams.some(t=>String(t.id)===String(g.homeId)||String(t.id)===String(g.awayId)))&&(!q||norm(g.home).includes(q)||norm(g.away).includes(q)))
 }
 
 /* TOP 4: até 4 jogos do dia com o melhor palpite de probabilidade alta (futebol 80%+, basquete 75%+, já com o ajuste do aprendizado).
@@ -1676,10 +1698,15 @@ function fillExtraSelects(){
  const html=opts.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.name)+'</option>').join("");
  $("#watchCompSelect").innerHTML=html;
  $("#newsCompSelect").innerHTML=html;
+ $("#favoriteCompSelect").innerHTML=html;
+ $("#scorerCompSelect").innerHTML=html;
  $("#watchCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
  $("#newsCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
+ $("#favoriteCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
+ $("#scorerCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
  renderWatchGuide();
  loadNewsTeams();
+ loadFavoriteTeams();renderFavoriteList();loadScorers();
 }
 function watchNames(names){
  return names.map(n=>{const url=WATCH_LINKS[n.split(" (")[0]]||WATCH_LINKS[n];return url?'<a href="'+safe(url)+'" target="_blank" rel="noopener" style="color:var(--gn);text-decoration:none">'+safe(n)+' ↗</a>':safe(n)}).join(" · ");
@@ -1743,7 +1770,18 @@ $("#watchCompSelect").onchange=renderWatchGuide;
 $("#newsCompSelect").onchange=loadNewsTeams;
 $("#newsTeamSelect").onchange=loadClubNews;
 $("#newsRefresh").onclick=loadClubNews;
+$("#favoriteCompSelect").onchange=loadFavoriteTeams;
+$("#favoriteAddBtn").onclick=()=>{const id=$("#favoriteTeamSelect").value,t=favoriteTeamOptions.find(x=>String(x.id)===String(id));if(!t){toast("Escolha um clube primeiro.");return}toggleFavoriteTeam(t);toast(isFavoriteTeam(t.id)?"Clube atualizado nos favoritos.":"Clube atualizado nos favoritos.")};
+$("#favoriteFilterBtn").onclick=()=>{favTeamsOnly=!favTeamsOnly;$("#favoriteFilterBtn").classList.toggle("active",favTeamsOnly);$("#favTeamsBtn").classList.toggle("active",favTeamsOnly);goPage("radar");renderGames(lastFailed)};
+$("#favTeamsBtn").onclick=()=>{favTeamsOnly=!favTeamsOnly;$("#favTeamsBtn").classList.toggle("active",favTeamsOnly);if(!loading)renderGames(lastFailed)};
+$("#scorerCompSelect").onchange=loadScorers;
+$("#scorerRefresh").onclick=loadScorers;
 
+async function loadFavoriteTeams(){const path=FB_COMPS.find(c=>c.id===$("#favoriteCompSelect").value)?.path,sel=$("#favoriteTeamSelect");if(!path||!sel)return;sel.innerHTML='<option value="">Carregando clubes...</option>';favoriteTeamOptions=[];try{const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/teams?limit=1000",{cache:"no-store"});if(!r.ok)throw Error("teams");const d=await r.json();(d.sports||[]).forEach(sp=>(sp.leagues||[]).forEach(l=>(l.teams||[]).forEach(x=>{const t=x.team||x;if(t.id&&t.displayName&&!favoriteTeamOptions.some(y=>String(y.id)===String(t.id)))favoriteTeamOptions.push({id:String(t.id),name:t.displayName,logo:t.logos?.[0]?.href||t.logo||"",comp:$("#favoriteCompSelect").value})})));favoriteTeamOptions.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));sel.innerHTML=favoriteTeamOptions.length?favoriteTeamOptions.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join(''):'<option value="">Clubes não disponíveis</option>'}catch(e){sel.innerHTML='<option value="">Não foi possível carregar os clubes</option>'}}
+function renderFavoriteList(){const box=$("#favoriteList");if(!box)return;if(!favoriteTeams.length){box.innerHTML='<div class="empty">Você ainda não adicionou clubes.</div>';return}box.innerHTML=favoriteTeams.map(t=>'<div class="info-row"><span>'+(t.logo?'<img src="'+safe(t.logo)+'" alt="" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:7px">' :'⭐ ')+safe(t.name)+'</span><button type="button" data-remove-fav="'+safe(t.id)+'">Remover</button></div>').join("");box.querySelectorAll("[data-remove-fav]").forEach(b=>b.onclick=()=>toggleFavoriteTeam(favoriteTeams.find(t=>String(t.id)===b.dataset.removeFav)))}
+async function loadScorers(){const id=$("#scorerCompSelect")?.value,path=FB_COMPS.find(c=>c.id===id)?.path,box=$("#scorerContent");if(!path||!box)return;box.innerHTML='<div class="loading">Buscando artilheiros...</div>';try{const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/leaders?limit=20",{cache:"no-store"});if(!r.ok)throw Error("leaders");const d=await r.json(),cats=Array.isArray(d.leaders)?d.leaders:Array.isArray(d.categories)?d.categories:[],cat=cats.find(c=>/goal|scor|gol/i.test(String(c.name||c.displayName||c.abbreviation||"")))||cats[0],rows=cat?.leaders||cat?.athletes||[];const items=rows.map(x=>{const a=x.athlete||x.player||x,team=x.team||a.team||{},v=x.value??x.displayValue??x.statistics?.[0]?.displayValue??x.statistics?.[0]?.value;return{name:a.displayName||a.fullName||a.name||"",team:team.displayName||team.name||"",value:v==null?"":String(v)}}).filter(x=>x.name).slice(0,20);if(!items.length)throw Error("empty");box.innerHTML='<div class="market-note">Ranking de gols informado pela ESPN para esta competição. Se a fonte não atualizar o campeonato, a lista pode ficar indisponível.</div>'+items.map((x,i)=>'<div class="info-row"><span><strong>'+(i+1)+'º</strong> '+safe(x.name)+'<div class="muted">'+safe(x.team)+'</div></span><strong>'+safe(x.value)+' gols</strong></div>').join("")}catch(e){box.innerHTML='<div class="empty">A ESPN não disponibilizou um ranking de artilheiros para esta competição no momento. Tente outro campeonato ou atualize mais tarde.</div>'}}
+async function fetchMatchAbsences(g){if(!g.path)return[];const teams=[{id:g.homeId,name:g.home},{id:g.awayId,name:g.away}],out=[];await Promise.all(teams.filter(t=>t.id).map(async t=>{try{const url="https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(g.path)+"/teams/"+encodeURIComponent(t.id)+"/injuries";const r=await fetch(url,{cache:"no-store"});if(!r.ok)return;const d=await r.json();const list=Array.isArray(d.injuries)?d.injuries:Array.isArray(d.items)?d.items:Array.isArray(d.entries)?d.entries:[];list.forEach(x=>{const a=x.athlete||x.player||x,name=a.displayName||a.fullName||a.name||"",status=x.status?.name||x.status?.description||x.type?.text||x.details||x.description||x.shortComment||"Situação não detalhada";if(name)out.push({team:t.name,name,status})})}catch(e){}}));return out}
+function absencesHTML(rows,g){if(!Array.isArray(rows)||!rows.length)return'<div class="panel"><h3>🚑 Desfalques</h3><p class="muted" style="line-height:1.7">A fonte não disponibilizou uma lista confirmada de lesionados ou suspensos para esta partida. Isso não significa que os elencos estejam completos.</p></div>';return '<div class="panel"><h3>🚑 Desfalques informados pela fonte</h3>'+rows.map(x=>'<div class="info-row"><span><strong>'+safe(x.name)+'</strong><div class="muted">'+safe(x.team)+'</div></span><span>'+safe(x.status)+'</span></div>').join("")+'</div>'}
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
 function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"&&!$("#watchCompSelect").options.length)fillExtraSelects()}
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
