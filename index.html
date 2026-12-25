@@ -1786,6 +1786,9 @@ function parseScorerRows(data){
  if(!raw.length&&Array.isArray(data?.leaders)&&data.leaders.some(x=>x.athlete_display_name||x.athlete||x.player)){
   raw=data.leaders.filter(x=>/goal|scor|gol/i.test(String(x.category_name||x.category||x.category_slug||"")));
  }
+ if(!raw.length&&Array.isArray(data?.statistics)&&data.statistics.some(x=>x.athlete_display_name||x.athlete)){
+  raw=data.statistics.filter(x=>/goal|scor|gol/i.test(String(x.category_name||x.category||x.category_slug||"")));
+ }
  if(!raw.length&&Array.isArray(data?.items)){
   raw=data.items.filter(x=>/goal|scor|gol/i.test(String(x.category_name||x.category||x.category_slug||"")));
  }
