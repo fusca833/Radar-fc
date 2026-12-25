@@ -709,7 +709,11 @@ function calcProbs(h,a,path){
  const o15=mixC(e15,m15*k,B.o15),o25=mixC(e25,m25*k,B.o25),u35=mixC(e35,m35*k,B.u35),btts=mixC(eB,mb*k,B.btts);
  const d1x=mixC(eH+eD,(mw+md)*k,B.pH+B.pD),dx2=mixC(eA+eD,(ml+md)*k,B.pA+B.pD),d12=mixC(eH+eA,(mw+ml)*k,B.pH+B.pA);
  const dcBest=Math.max(d1x,dx2,d12),dcKey=dcBest===d1x?"1x":dcBest===dx2?"x2":"12";
- return{pH,pD,pA,d1x,dx2,d12,dcBest,dcKey,o25,o15,u35,btts,lH,lA}
+ const volatility=list=>{const v=list.slice(0,10).map(x=>x.scored+x.conceded),avg=v.reduce((a,b)=>a+b,0)/(v.length||1);return Math.sqrt(v.reduce((a,b)=>a+(b-avg)**2,0)/(v.length||1))};
+ const volH=volatility(h),volA=volatility(a),riskReasons=[];
+ if(h.length<8||a.length<8)riskReasons.push("poucos jogos na amostra");
+ if(Math.max(volH,volA)>=2.25)riskReasons.push("resultados muito irregulares");
+ return{pH,pD,pA,d1x,dx2,d12,dcBest,dcKey,o25,o15,u35,btts,lH,lA,risky:riskReasons.length>0,riskReasons,volH,volA}
 }
 function dcText(p,g){return p.dcKey==="1x"?safe(g.home)+" ou empate":p.dcKey==="x2"?safe(g.away)+" ou empate":safe(g.home)+" ou "+safe(g.away)+" (sem empate)"}
 
@@ -767,7 +771,7 @@ function legCandidatesBB(p,g){
  return c
 }
 /* melhor palpite do jogo: futebol = mercado mais provável entre chance dupla, mais de 1,5 e menos de 3,5 gols; basquete = mais provável entre vencedor, total de pontos e handicap (já com o ajuste do aprendizado) */
-function bestLeg(p,g){const c=p.sport==="bb"?legCandidatesBB(p,g):legCandidates(p,g).filter(x=>x.m!=="win");return c.sort((x,y)=>y.prob-x.prob)[0]}
+function bestLeg(p,g){const c=p.sport==="bb"?legCandidatesBB(p,g):legCandidates(p,g).filter(x=>x.m!=="win");return c.sort((x,y)=>y.prob-x.prob)[0]||null}
 function calcAny(g,h,a){return isBB(g.path)?calcProbsBB(h,a,g.path,g.date):calcProbs(h,a,g.path)}
 /* CARD DO JOGO: mostra só 1 tip (o melhor palpite do jogo) + botão de compartilhar como imagem */
 function probLineHTML(p,g,res,rec){
@@ -979,7 +983,7 @@ function renderLearn(){
  const nameOf=p=>(competitions.find(c=>c.path===p)||{}).name||p;
  const crows=Object.keys(st.cp).filter(p=>st.cp[p].n>=5).sort((a,b)=>st.cp[b].n-st.cp[a].n).slice(0,15).map(p=>{const o=st.cp[p],bl=pathBlocked(p);return`<tr><td>${safe(nameOf(p))}</td><td>${o.n}</td><td>${f0(o.pred)}%</td><td class="${o.diff>=0?"green":"red"}">${f0(o.real)}%</td><td>${bl?"🚫 bloqueada":o.n<BLOCK_N?"coletando":"✅ ok"}</td></tr>`}).join("");
  if(!mrows&&!crows){box.innerHTML='<div class="empty">Ainda não há palpites encerrados. O aprendizado começa depois dos primeiros resultados e só age com 20 ou mais por mercado.</div>';return}
- box.innerHTML=(mrows?`<div class="frequency-title">Por mercado</div><div class="tbl-wrap"><table class="tbl c"><tr><th>Mercado</th><th>Palpites</th><th>Previsto</th><th>Real</th><th>Ajuste</th></tr>${mrows}</table></div>`:"")+(crows?`<div class="frequency-title">Por competição</div><div class="tbl-wrap"><table class="tbl c"><tr><th>Competição</th><th>Palpites</th><th>Previsto</th><th>Real</th><th>Status</th></tr>${crows}</table></div>`:"")+`<div class="market-note">"Previsto" é a probabilidade bruta do modelo e "Real" é quanto acertou de fato. O ajuste é aplicado nos palpites novos, nas múltiplas e no Top 4. Com poucos dados, os números variam muito.</div>`
+ box.innerHTML=(mrows?`<div class="frequency-title">Por mercado</div><div class="tbl-wrap"><table class="tbl c"><tr><th>Mercado</th><th>Palpites</th><th>Previsto</th><th>Real</th><th>Ajuste</th></tr>${mrows}</table></div>`:"")+(crows?`<div class="frequency-title">Por competição</div><div class="tbl-wrap"><table class="tbl c"><tr><th>Competição</th><th>Palpites</th><th>Previsto</th><th>Real</th><th>Status</th></tr>${crows}</table></div>`:"")+`<div class="market-note">"Previsto" é a probabilidade bruta do modelo e "Real" é quanto acertou de fato. O ajuste é aplicado nos palpites novos, nas múltiplas e no Top 4. Com poucos dados, os números variam muito. A forma recente já recebe peso maior (cada jogo mais antigo pesa 10% menos). O filtro retira jogos com menos de 8 partidas recentes por equipe ou grande irregularidade na quantidade de gols. Confira as escalações antes de apostar; esse filtro não substitui essa verificação.</div>`
 }
 $("#smartBtn").onclick=()=>{settings.smart=!smartOn();store("radarSettings",settings);renderLearn();toast(smartOn()?"🧠 Filtro inteligente ligado":"Filtro inteligente desligado",2200)};
 $("#cupBtn").onclick=()=>{settings.avoidCups=!cupsOff();store("radarSettings",settings);renderLearn();toast(cupsOff()?"🏆 Copas e mata-mata ficam fora das múltiplas e do Top 4":"Copas liberadas nas múltiplas e no Top 4",3000)};
@@ -1043,6 +1047,7 @@ function multiTitle(m){
  return b+(m.sp==="bb"?" 🏀":"")
 }
 function legCandidates(p,g){
+ if(p.risky)return[];
  const c=[],dcLabel=p.dcKey==="1x"?g.home+" ou empate":p.dcKey==="x2"?g.away+" ou empate":g.home+" ou "+g.away;
  c.push({m:"dc",key:"dc"+p.dcKey,label:dcLabel,prob:adjP("dc",p.dcBest),raw:p.dcBest});
  c.push({m:"o15",key:"o15",label:"Mais de 1,5 gols",prob:adjP("o15",p.o15),raw:p.o15});
@@ -1053,7 +1058,7 @@ function legCandidates(p,g){
 async function buildMulti(cfg,exclude=[]){
  const bbMode=sport==="basketball";
  const pool=games.filter(g=>g.homeId&&g.awayId&&g.path&&isBB(g.path)===bbMode&&!g.completed&&!g.live&&!exclude.includes(String(g.id))&&eligible(g));
- const evaluated=await Promise.all(pool.map(async g=>{try{const[h,a]=await Promise.all([teamHistory(g.path,g.homeId),teamHistory(g.path,g.awayId)]);if(h.length<cfg.minSample||a.length<cfg.minSample)return null;const p=calcAny(g,h,a);if(!p)return null;const cands=p.sport==="bb"?legCandidatesBB(p,g):legCandidates(p,g);const opts=cands.filter(c=>cfg.markets.includes(c.m)&&c.prob>=cfg.min).sort((x,y)=>y.prob-x.prob);return opts.length?{g,opts}:null}catch(e){return null}}));
+ const evaluated=await Promise.all(pool.map(async g=>{try{const[h,a]=await Promise.all([teamHistory(g.path,g.homeId),teamHistory(g.path,g.awayId)]);if(h.length<cfg.minSample||a.length<cfg.minSample)return null;const p=calcAny(g,h,a);if(!p||p.risky)return null;const cands=p.sport==="bb"?legCandidatesBB(p,g):legCandidates(p,g);const opts=cands.filter(c=>cfg.markets.includes(c.m)&&c.prob>=cfg.min).sort((x,y)=>y.prob-x.prob);return opts.length?{g,opts}:null}catch(e){return null}}));
  const ev=evaluated.filter(Boolean);
  const leg=(g,c)=>({id:g.id,path:g.path,league:g.league,home:g.home,away:g.away,date:g.date,key:c.key,label:c.label,prob:Math.round(c.prob*10)/10,raw:Math.round(c.raw*10)/10,result:"pending"});
  const T=cfg.targetOdd;
@@ -1536,7 +1541,7 @@ function renderGames(failed=0){
    Guarda "prob" (com ajuste do aprendizado) e "raw" (probabilidade bruta do modelo, usada para aprender)) */
 function recordPick(g,p){
  const id=String(g.id);if(dayPicks[id])return dayPicks[id];
- const c=bestLeg(p,g);
+ const c=bestLeg(p,g);if(!c)return null;
  const rec={key:c.key,prob:Math.round(c.prob*10)/10,raw:Math.round(c.raw*10)/10,home:g.home,away:g.away,league:g.league,path:g.path,date:g.date,dk:dateFromISO(g.date),result:"pending"};
  dayPicks[id]=rec;savePicksSoon();return rec
 }
