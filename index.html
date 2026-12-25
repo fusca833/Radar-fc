@@ -2178,6 +2178,5 @@ if(settings.liveAlert)setTimeout(()=>liveTick(true),6000);
 /* PWA: registra o service worker (arquivo sw.js na mesma pasta do index.html) */
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 </script>
-
 </body>
 </html>
