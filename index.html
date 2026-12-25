@@ -314,6 +314,14 @@ body.on-radar #dayBar.has{display:block}
   <button class="full" id="newsRefresh">↻ Atualizar notícias</button>
   <div id="newsContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para carregar as notícias.</div></div>
  </div>
+ <div class="section"><h3>🔄 Mercado de transferências</h3></div>
+ <div class="panel">
+  <label for="transferCompSelect">Campeonato</label>
+  <select id="transferCompSelect"></select>
+  <button class="full" id="transferRefresh">↻ Atualizar mercado</button>
+  <div class="market-note">Notícias sobre contratações, saídas e rumores. Cada item abre a publicação original; rumores não são confirmações.</div>
+  <div id="transferContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para consultar movimentações.</div></div>
+ </div>
  </section>
 </main>
 <nav class="bottom-nav" id="bottomNav"><button class="active" data-page="radar"><span>⚽</span>Radar FC</button><button data-page="live"><span>📡</span>Ao Vivo</button><button data-page="alav"><span>🚀</span>Alavancagem</button><button data-page="controle"><span>📊</span>Controle</button><button data-page="extras"><span>📺</span>Extras</button></nav>
@@ -1678,6 +1686,8 @@ function fillExtraSelects(){
  const html=opts.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.name)+'</option>').join("");
  $("#watchCompSelect").innerHTML=html;
  $("#newsCompSelect").innerHTML=html;
+ $("#transferCompSelect").innerHTML=html;
+ $("#transferCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
  $("#watchCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
  $("#newsCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
  renderWatchGuide();
@@ -1746,6 +1756,42 @@ $("#watchCompSelect").onchange=renderWatchGuide;
 $("#newsCompSelect").onchange=loadNewsTeams;
 $("#newsTeamSelect").onchange=loadClubNews;
 $("#newsRefresh").onclick=loadClubNews;
+
+let transferToken=0;
+function transferCategory(text){
+ const t=String(text||"").toLowerCase();
+ if(/officially announced|official announcement|has signed|signed for|completes move|deal completed|joins .* on|contratação confirmada|anunciado oficialmente|assina com|acerta com|oficializado/.test(t))return"Confirmado";
+ if(/leaves|departs|exit|sold to|loaned to|released by|terminates contract|deixa o clube|saída confirmada|vendido para|emprestado para|rescindiu/.test(t))return"Saída";
+ return"Rumor / negociação";
+}
+async function loadTransferMarket(){
+ const token=++transferToken,path=FB_COMPS.find(c=>c.id===$("#transferCompSelect").value)?.path,box=$("#transferContent");
+ if(!path||!box)return;
+ box.innerHTML='<div class="loading">Buscando movimentações do mercado...</div>';
+ try{
+  const url="https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/news?limit=60";
+  const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("transfer news "+r.status);
+  const d=await r.json();if(token!==transferToken)return;
+  const words=/transfer|transferência|transferencias|contrata|contratação|contratado|reforço|reforcos|mercado|negocia|negociação|loan|loaned|signing|signed|deal|move|joins|joined|leaves|depart|sold|released|rumou|rumor|interest|interesse|acerto|acertou|compra|venda|emprest|emprést/i;
+  const articles=(d.articles||d.feed||[]).filter(a=>words.test([a.headline,a.title,a.description,a.summary].filter(Boolean).join(" ")));
+  if(!articles.length){box.innerHTML='<div class="empty">A ESPN não encontrou notícias de transferências para esta competição agora. Isso não significa que não existam negociações.</div>';return}
+  box.innerHTML='<div class="loading">Organizando notícias...</div>';
+  const items=await Promise.all(articles.slice(0,24).map(async a=>{
+   const original=(a.headline||a.title||"Movimentação")+"\n"+(a.description||a.summary||"");
+   const translated=await translateNewsText(original),cut=translated.indexOf("\n");
+   return{a,title:cut>=0?translated.slice(0,cut).trim():translated,desc:cut>=0?translated.slice(cut+1).trim():""}
+  }));
+  if(token!==transferToken)return;
+  box.innerHTML=items.map(({a,title,desc})=>{
+   const raw=[a.headline,a.title,a.description,a.summary].filter(Boolean).join(" ");
+   const category=transferCategory(raw),href=a.links?.web?.href||a.links?.mobile?.href||a.link||"",date=newsDate(a.published||a.lastModified||a.last_modified);
+   const color=category==="Confirmado"?"var(--gn)":category==="Saída"?"var(--rd)":"var(--tx2)";
+   return '<article style="padding:12px 0;border-bottom:1px solid var(--b2)"><div style="font-size:10px;color:'+color+';font-weight:bold">'+safe(category)+'</div><div style="font-size:10px;color:var(--mu);margin:5px 0">'+safe(date)+' · ESPN</div><strong style="font-size:14px">'+safe(title)+'</strong>'+(desc?'<p style="font-size:12px;line-height:1.6;color:var(--tx2);margin:7px 0">'+safe(desc)+'</p>':'')+(href?'<a href="'+safe(href)+'" target="_blank" rel="noopener" style="font-size:12px;color:var(--gn);text-decoration:none">Ver notícia original ↗</a>':'')+'</article>'
+  }).join("");
+ }catch(e){if(token!==transferToken)return;box.innerHTML='<div class="empty">Não foi possível consultar o mercado agora. Tente novamente mais tarde.</div>'}
+}
+$("#transferCompSelect").onchange=loadTransferMarket;
+$("#transferRefresh").onclick=loadTransferMarket;
 
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
 function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"&&!$("#watchCompSelect").options.length)fillExtraSelects()}
