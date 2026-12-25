@@ -1793,8 +1793,7 @@ async function loadScorers(){
   let items=[],lastError=null;
   const urls=[
    "https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/statistics",
-   "https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/leaders",
-   "https://sports.core.api.espn.com/v2/sports/soccer/leagues/"+encodeURIComponent(path)+"/leaders?limit=50"
+   "https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/leaders"
   ];
   for(const url of urls){
    try{
@@ -1820,19 +1819,22 @@ async function fetchMatchAbsences(g){
  try{
   const url="https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(g.path)+"/injuries";
   const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("injuries "+r.status);
-  const d=await r.json(),rows=Array.isArray(d.injuries)?d.injuries:Array.isArray(d.teams)?d.teams:Array.isArray(d.items)?d.items:[];
+  const d=await r.json(),rows=Array.isArray(d.injuries)?d.injuries:Array.isArray(d.teams)?d.teams:Array.isArray(d.items)?d.items:Array.isArray(d.entries)?d.entries:[];
   teams.forEach(team=>{
-   const row=rows.find(x=>String(x.id??x.team?.id??x.teamId)===String(team.id)||norm(x.displayName||x.team?.displayName||"")===norm(team.name));
-   if(!row)return;
-   let list=row.injuries||row.items||row.entries||[];
-   if(typeof list==="string"){try{list=JSON.parse(list)}catch(e){list=[]}}
-   if(!Array.isArray(list))list=[];
-   list.forEach(x=>{const a=x.athlete||x.player||x,name=a.displayName||a.fullName||a.name||x.displayName||"",status=x.status?.name||x.status?.description||x.type?.description||x.type?.text||x.details||x.description||x.shortComment||"Situação não detalhada";if(name)out.push({team:team.name,name,status})})
+   rows.forEach(row=>{
+    const rowTeamId=row.team?.id??row.teamId??row.id,rowTeamName=row.team?.displayName||row.team?.name||row.displayName||row.display_name||"";
+    if(String(rowTeamId)!==String(team.id)&&norm(rowTeamName)!==norm(team.name))return;
+    let list=row.injuries||row.items||row.entries||[];
+    if(typeof list==="string"){try{list=JSON.parse(list)}catch(e){list=[]}}
+    if(!Array.isArray(list))list=[];
+    if(!list.length&&(row.athlete||row.player||row.displayName||row.display_name))list=[row];
+    list.forEach(x=>{const a=x.athlete||x.player||x,name=a.displayName||a.display_name||a.fullName||a.name||"",status=x.status?.name||x.status?.description||x.type?.description||x.type?.text||x.details||x.description||x.shortComment||"Situação não detalhada";if(name&&!out.some(y=>y.team===team.name&&y.name===name))out.push({team:team.name,name,status})})
+   })
   })
  }catch(e){}
  return out
 }
-function absencesHTML(rows,g){if(!Array.isArray(rows)||!rows.length)return'<div class="panel"><h3>🚑 Desfalques</h3><p class="muted" style="line-height:1.7">A fonte não disponibilizou uma lista confirmada de lesionados ou suspensos para esta partida. Isso não significa que os elencos estejam completos.</p></div>';return '<div class="panel"><h3>🚑 Desfalques informados pela fonte</h3>'+rows.map(x=>'<div class="info-row"><span><strong>'+safe(x.name)+'</strong><div class="muted">'+safe(x.team)+'</div></span><span>'+safe(x.status)+'</span></div>').join("")+'</div>'}
+function absencesHTML(rows,g){if(!Array.isArray(rows)||!rows.length)return'<div class="panel"><h3>🚑 Desfalques</h3><p class="muted" style="line-height:1.7">A ESPN não disponibilizou uma lista confirmada de jogadores lesionados para esta partida. Isso não significa que os elencos estejam completos.</p></div>';return '<div class="panel"><h3>🚑 Jogadores lesionados informados pela ESPN</h3>'+rows.map(x=>'<div class="info-row"><span><strong>'+safe(x.name)+'</strong><div class="muted">'+safe(x.team)+'</div></span><span>'+safe(x.status)+'</span></div>').join("")+'</div>'}
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
 function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"&&!$("#watchCompSelect").options.length)fillExtraSelects()}
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
