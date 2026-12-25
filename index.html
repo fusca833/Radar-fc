@@ -298,8 +298,28 @@ body.on-radar #dayBar.has{display:block}
  </div>
  <footer>Seus registros ficam salvos neste navegador.</footer>
 </section>
+
+<section class="page" id="extras">
+ <div class="hero"><h2>📺 Onde assistir & 📰 Notícias</h2><p>Consulte opções de transmissão no Brasil e acompanhe notícias recentes dos clubes.</p></div>
+ <div class="section"><h3>📺 Onde assistir às partidas</h3></div>
+ <div class="panel">
+  <label for="watchCompSelect">Campeonato</label>
+  <select id="watchCompSelect"></select>
+  <div id="watchContent" class="market-note">Escolha uma competição para ver as opções de transmissão.</div>
+ </div>
+ <div class="section"><h3>📰 Notícias dos clubes</h3></div>
+ <div class="panel">
+  <label for="newsCompSelect">Campeonato</label>
+  <select id="newsCompSelect"></select>
+  <label for="newsTeamSelect">Clube</label>
+  <select id="newsTeamSelect"><option value="all">Todos os clubes da competição</option></select>
+  <button class="full" id="newsRefresh">↻ Atualizar notícias</button>
+  <div id="newsContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para carregar as notícias.</div></div>
+ </div>
+ <footer>Transmissões podem variar de jogo para jogo. As notícias são fornecidas pela ESPN.</footer>
+</section>
 </main>
-<nav class="bottom-nav" id="bottomNav"><button class="active" data-page="radar"><span>⚽</span>Radar FC</button><button data-page="live"><span>📡</span>Ao Vivo</button><button data-page="alav"><span>🚀</span>Alavancagem</button><button data-page="controle"><span>📊</span>Controle</button></nav>
+<nav class="bottom-nav" id="bottomNav"><button class="active" data-page="radar"><span>⚽</span>Radar FC</button><button data-page="live"><span>📡</span>Ao Vivo</button><button data-page="alav"><span>🚀</span>Alavancagem</button><button data-page="controle"><span>📊</span>Controle</button><button data-page="extras"><span>📺</span>Extras</button></nav>
 <script>
 const FB_COMPS=[
  {id:"all",name:"Todas",path:null},{id:"bra",name:"Brasileirão",path:"bra.1"},{id:"bra2",name:"Série B",path:"bra.2"},
@@ -1651,8 +1671,97 @@ async function load(){
   }catch(error){if(myKey!==curKey())return;games=[];updateDayBar();$("#sourceLabel").textContent="Fontes indisponíveis";$("#duplaHistorySection").style.display=selected==="dupla"?"block":"none";if(selected==="dupla")renderDupla();else{box.innerHTML='<div class="empty">Não foi possível carregar os jogos pela ESPN nem pela SportScore.<br>Confira sua conexão e toque em Atualizar.</div>';$("#count").textContent="Falha nas consultas"}}
  }catch(e){box.innerHTML='<div class="empty">Erro ao carregar partidas. Tente atualizar novamente.</div>'}finally{loading=false;if(pendingLoad){pendingLoad=false;load()}}
 }
+
+/* EXTRAS: guia de transmissões no Brasil e notícias de clubes via ESPN */
+const WATCH_GUIDE={
+ bra:{free:["TV Globo","Record","GE TV","CazéTV"],paid:["Premiere","Prime Video","SporTV"],note:"Os direitos variam conforme o clube mandante e a rodada."},
+ bra2:{free:["RedeTV","XSports","Canal GOAT","SportyNet"],paid:["ESPN","Disney+"],note:"A emissora pode variar de acordo com a partida."},
+ cdb:{free:["TV Globo","GE TV"],paid:["SporTV","Premiere","Prime Video"],note:"A divisão muda conforme a fase e a partida."},
+ lib:{free:["TV Globo"],paid:["ESPN","Disney+","Paramount+"],note:"Nem todos os jogos passam em todas as plataformas."},
+ sul:{free:["SBT"],paid:["ESPN","Disney+","Paramount+"],note:"A transmissão é dividida por partida."},
+ eng:{free:["CazéTV (jogo selecionado por rodada)"],paid:["ESPN","Disney+"],note:"A CazéTV exibe uma seleção; confira o jogo da rodada."},
+ esp:{free:["CazéTV","SportyNet (jogos selecionados)"],paid:[],note:"A disponibilidade pode variar conforme a rodada."},
+ ita:{free:["CazéTV","SportyNet (jogos selecionados)"],paid:["ESPN","Disney+"],note:"As plataformas gratuitas exibem partidas selecionadas."},
+ ger:{free:["CazéTV","SportyNet","XSports (jogos selecionados)"],paid:["ESPN","SporTV"],note:"Cada canal transmite apenas parte dos jogos."},
+ fra:{free:["CazéTV","XSports (jogos selecionados)"],paid:[],note:"Confira a programação da rodada."},
+ ucl:{free:["SBT","YouTube da TNT Sports (jogos selecionados)"],paid:["HBO Max","TNT","Space"],note:"HBO Max reúne os jogos; TV aberta e canais exibem partidas selecionadas."},
+ uel:{free:["CazéTV (jogos selecionados)"],paid:["ESPN","Disney+"],note:"Confira a programação da rodada."},
+ por:{free:[],paid:["ESPN","Disney+"],note:"A grade pode variar por partida."}
+};
+const WATCH_LINKS={
+ "TV Globo":"https://globoplay.globo.com/","Record":"https://www.record.com.br/","GE TV":"https://ge.globo.com/","CazéTV":"https://www.youtube.com/@CazeTV",
+ "Premiere":"https://premiere.globo.com/","Prime Video":"https://www.primevideo.com/","SporTV":"https://ge.globo.com/sportv/","RedeTV":"https://www.redetv.uol.com.br/",
+ "XSports":"https://www.youtube.com/@xsports","Canal GOAT":"https://www.youtube.com/@canalgoatbr","SportyNet":"https://www.youtube.com/@sportynet","ESPN":"https://www.espn.com.br/","Disney+":"https://www.disneyplus.com/","Paramount+":"https://www.paramountplus.com/br/",
+ "SBT":"https://www.sbt.com.br/","HBO Max":"https://www.max.com/br/pt","TNT":"https://www.tnt.com.br/","Space":"https://www.space.com.br/","YouTube da TNT Sports":"https://www.youtube.com/@TNTSportsBR"
+};
+function fillExtraSelects(){
+ const opts=FB_COMPS.filter(c=>c.path);
+ const html=opts.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.name)+'</option>').join("");
+ $("#watchCompSelect").innerHTML=html;
+ $("#newsCompSelect").innerHTML=html;
+ $("#watchCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
+ $("#newsCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
+ renderWatchGuide();
+ loadNewsTeams();
+}
+function watchNames(names){
+ return names.map(n=>{const url=WATCH_LINKS[n.split(" (")[0]]||WATCH_LINKS[n];return url?'<a href="'+safe(url)+'" target="_blank" rel="noopener" style="color:var(--gn);text-decoration:none">'+safe(n)+' ↗</a>':safe(n)}).join(" · ");
+}
+function renderWatchGuide(){
+ const id=$("#watchCompSelect").value,comp=FB_COMPS.find(c=>c.id===id),g=WATCH_GUIDE[id],box=$("#watchContent");
+ if(!comp||!box)return;
+ if(!g){box.innerHTML='<strong>'+safe(comp.name)+'</strong><p>Não temos uma confirmação confiável das emissoras desta competição no Brasil. Confira a programação oficial antes do jogo.</p>';return}
+ box.innerHTML='<strong>'+safe(comp.name)+'</strong>'+
+  (g.free.length?'<p><b>Grátis / TV aberta / YouTube:</b><br>'+watchNames(g.free)+'</p>':'')+
+  (g.paid.length?'<p><b>TV por assinatura / streaming:</b><br>'+watchNames(g.paid)+'</p>':'')+
+  '<p>'+safe(g.note)+'</p><p style="font-size:11px;color:var(--mu)">A lista indica detentores e opções que exibem jogos selecionados; não confirma a transmissão desta partida específica. Verifique a grade oficial.</p>';
+}
+let extraNewsToken=0;
+function newsDate(v){if(!v)return"";const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}
+async function loadNewsTeams(){
+ const path=FB_COMPS.find(c=>c.id===$("#newsCompSelect").value)?.path;
+ const sel=$("#newsTeamSelect");if(!path||!sel)return;
+ sel.innerHTML='<option value="all">Todos os clubes da competição</option>';
+ try{
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/teams?limit=1000",{cache:"no-store"});
+  if(!r.ok)throw Error("teams "+r.status);
+  const d=await r.json(),groups=d.sports||[],teams=[];
+  groups.forEach(sp=>(sp.leagues||[]).forEach(l=>(l.teams||[]).forEach(x=>{const t=x.team||x;if(t.id&&t.displayName)teams.push({id:String(t.id),name:t.displayName})})));
+  if(!teams.length)games.filter(g=>g.path===path).forEach(g=>[{id:g.homeId,name:g.home},{id:g.awayId,name:g.away}].forEach(t=>{if(t.id&&!teams.some(x=>x.id===String(t.id)))teams.push({id:String(t.id),name:t.name})}));
+  teams.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  sel.innerHTML='<option value="all">Todos os clubes da competição</option>'+teams.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join("");
+ }catch(e){
+  const teams=[];games.filter(g=>g.path===path).forEach(g=>[{id:g.homeId,name:g.home},{id:g.awayId,name:g.away}].forEach(t=>{if(t.id&&!teams.some(x=>x.id===String(t.id)))teams.push({id:String(t.id),name:t.name})}));
+  sel.innerHTML='<option value="all">Todos os clubes da competição</option>'+teams.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join("");
+ }
+ loadClubNews();
+}
+async function loadClubNews(){
+ const token=++extraNewsToken,path=FB_COMPS.find(c=>c.id===$("#newsCompSelect").value)?.path,team=$("#newsTeamSelect").value||"all",box=$("#newsContent");
+ if(!path||!box)return;
+ box.innerHTML='<div class="loading">Buscando notícias...</div>';
+ try{
+  const url="https://site.api.espn.com/apis/site/v2/sports/soccer/"+encodeURIComponent(path)+"/news?limit=16"+(team!=="all"?"&team="+encodeURIComponent(team):"");
+  const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("news "+r.status);
+  const d=await r.json();if(token!==extraNewsToken)return;
+  const articles=(d.articles||d.feed||[]).filter(a=>a.headline||a.description);
+  if(!articles.length){box.innerHTML='<div class="empty">Nenhuma notícia disponível para esta seleção no momento.</div>';return}
+  box.innerHTML=articles.slice(0,14).map(a=>{
+   const title=a.headline||a.title||"Notícia",desc=a.description||a.summary||"",href=a.links?.web?.href||a.links?.mobile?.href||a.link||"",img=a.images?.[0]?.url||a.images?.[0]?.href||"",date=newsDate(a.published||a.lastModified||a.last_modified);
+   return '<article style="padding:12px 0;border-bottom:1px solid var(--b2)">'+(img?'<img src="'+safe(img)+'" alt="" loading="lazy" style="width:100%;max-height:170px;object-fit:cover;border-radius:10px;margin-bottom:9px">':'')+
+    '<div style="font-size:10px;color:var(--mu);margin-bottom:5px">'+safe(date)+'</div><strong style="font-size:14px">'+safe(title)+'</strong>'+
+    (desc?'<p style="font-size:12px;line-height:1.6;color:var(--tx2);margin:7px 0">'+safe(desc)+'</p>':'')+
+    (href?'<a href="'+safe(href)+'" target="_blank" rel="noopener" style="font-size:12px;color:var(--gn);text-decoration:none">Ler notícia completa ↗</a>':'')+'</article>'
+  }).join("");
+ }catch(e){if(token!==extraNewsToken)return;box.innerHTML='<div class="empty">Não foi possível carregar as notícias agora. Tente atualizar novamente.</div>'}
+}
+$("#watchCompSelect").onchange=renderWatchGuide;
+$("#newsCompSelect").onchange=loadNewsTeams;
+$("#newsTeamSelect").onchange=loadClubNews;
+$("#newsRefresh").onclick=loadClubNews;
+
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
-function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}}
+function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"&&!$("#watchCompSelect").options.length)fillExtraSelects()}
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
 $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
