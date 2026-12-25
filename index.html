@@ -227,13 +227,13 @@ body.on-radar #dayBar.has{display:block}
  <div class="detail-back"><button id="backToRadar">← Voltar</button><span class="muted">DETALHES DA PARTIDA</span></div>
  <div id="detailHeader"></div>
  <div class="detail-tabs">
-  <button class="active" data-tab="details">Detalhes</button><button data-tab="tips">Tips</button><button data-tab="stats">Stats</button><button data-tab="table">Tabela</button><button data-tab="ai">IA</button>
+  <button class="active" data-tab="details">Detalhes</button><button data-tab="tips">Tips</button><button data-tab="stats">Stats</button><button data-tab="table">Tabela</button><button data-tab="lineups">Escalações</button>
  </div>
  <section class="detail-panel active" id="tab-details"></section>
  <section class="detail-panel" id="tab-tips"></section>
  <section class="detail-panel" id="tab-stats"></section>
  <section class="detail-panel" id="tab-table"></section>
- <section class="detail-panel" id="tab-ai"></section>
+ <section class="detail-panel" id="tab-lineups"></section>
 </section>
 <section class="page" id="controle">
  <div class="hero"><h2>📊 Meu Controle</h2><p>Acompanhe seus registros, sua banca e sua evolução.</p></div>
@@ -316,20 +316,7 @@ body.on-radar #dayBar.has{display:block}
   <button class="full" id="newsRefresh">↻ Atualizar notícias</button>
   <div id="newsContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para carregar as notícias.</div></div>
  </div>
- <div class="section"><h3>🏆 Classificação dos campeonatos</h3></div>
- <div class="panel">
-  <label for="standCompSelect">Campeonato</label><select id="standCompSelect"></select>
-  <button class="full" id="standRefresh">↻ Atualizar classificação</button>
-  <div id="standExtraContent" style="margin-top:12px"><div class="empty">Escolha um campeonato para ver a tabela.</div></div>
- </div>
- <div class="section"><h3>👥 Escalações das partidas</h3></div>
- <div class="panel">
-  <label for="lineupCompSelect">Campeonato</label><select id="lineupCompSelect"></select>
-  <button class="full" id="lineupGamesRefresh">↻ Buscar partidas</button>
-  <label for="lineupMatchSelect">Partida</label><select id="lineupMatchSelect"><option value="">Selecione uma partida</option></select>
-  <div id="lineupExtraContent" style="margin-top:12px"><div class="empty">Escolha um campeonato e busque as partidas. As escalações aparecem quando a fonte divulgar.</div></div>
- </div>
- <footer>Transmissões podem variar de jogo para jogo. Notícias, classificações e escalações dependem dos dados disponibilizados pela ESPN.</footer>
+
 </section>
 </main>
 <nav class="bottom-nav" id="bottomNav"><button class="active" data-page="radar"><span>⚽</span>Radar FC</button><button data-page="live"><span>📡</span>Ao Vivo</button><button data-page="alav"><span>🚀</span>Alavancagem</button><button data-page="controle"><span>📊</span>Controle</button><button data-page="extras"><span>📺</span>Extras</button></nav>
@@ -664,8 +651,8 @@ async function openMatch(g){
  currentMatch=g;currentHistHome=[];currentHistAway=[];currentLiveSummary=null;currentStandings=null;currentH2H=[];showPage("matchPage");window.scrollTo(0,0);
  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab==="details"));document.querySelectorAll(".detail-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-details"));
  const date=formatDate(g.date);renderDetailHeader(g);
- $("#tab-details").innerHTML=`<div class="panel"><h3>📋 Informações da partida</h3><div class="info-row"><span>Competição</span><strong>${safe(g.league)}</strong></div><div class="info-row"><span>Mandante</span><strong>${safe(g.home)}</strong></div><div class="info-row"><span>Visitante</span><strong>${safe(g.away)}</strong></div><div class="info-row"><span>Data e horário</span><strong>${safe(date)}</strong></div><div class="info-row"><span>Status</span><strong>${safe(g.state)}</strong></div><div class="info-row"><span>Fonte</span><strong>${safe(g.source||"ESPN")}</strong></div></div><div id="rosterBox"></div><div class="panel"><h3>ℹ️ Sobre os dados</h3><p class="muted" style="line-height:1.7">As informações são carregadas conforme a disponibilidade dos provedores esportivos. Partidas futuras podem não ter estatísticas ao vivo.</p></div>`;
- $("#tab-tips").innerHTML='<div class="panel"><div class="loading">Calculando frequências históricas...</div></div>';$("#tab-stats").innerHTML='<div class="panel"><div class="loading">Carregando estatísticas...</div></div>';$("#tab-table").innerHTML='<div class="panel"><div class="loading">Carregando classificação...</div></div>';$("#tab-ai").innerHTML='<div class="panel"><div class="loading">Preparando análise automática...</div></div>';
+ $("#tab-details").innerHTML=`<div class="panel"><h3>📋 Informações da partida</h3><div class="info-row"><span>Competição</span><strong>${safe(g.league)}</strong></div><div class="info-row"><span>Mandante</span><strong>${safe(g.home)}</strong></div><div class="info-row"><span>Visitante</span><strong>${safe(g.away)}</strong></div><div class="info-row"><span>Data e horário</span><strong>${safe(date)}</strong></div><div class="info-row"><span>Status</span><strong>${safe(g.state)}</strong></div><div class="info-row"><span>Fonte</span><strong>${safe(g.source||"ESPN")}</strong></div></div><div class="panel"><h3>ℹ️ Sobre os dados</h3><p class="muted" style="line-height:1.7">As informações são carregadas conforme a disponibilidade dos provedores esportivos. Partidas futuras podem não ter estatísticas ao vivo.</p></div>`;
+ $("#tab-tips").innerHTML='<div class="panel"><div class="loading">Calculando frequências históricas...</div></div>';$("#tab-stats").innerHTML='<div class="panel"><div class="loading">Carregando estatísticas...</div></div>';$("#tab-table").innerHTML='<div class="panel"><div class="loading">Carregando classificação...</div></div>';$("#tab-lineups").innerHTML='<div class="panel"><div class="loading">Carregando escalações...</div></div>';
  const tasks=[];
  if(g.homeId&&g.awayId&&g.path)tasks.push(Promise.all([teamAll(g.path,g.homeId),teamAll(g.path,g.awayId)]).then(v=>{currentHistHome=v[0].slice(0,HIST_N);currentHistAway=v[1].slice(0,HIST_N);currentH2H=v[0].filter(x=>String(x.opponentId)===String(g.awayId))}).catch(()=>{}));
  if(g.path&&g.source!=="SportScore"){tasks.push(fetchLiveSummary(g).then(v=>currentLiveSummary=v).catch(()=>{}));tasks.push(fetchStandings(g).then(v=>currentStandings=v).catch(()=>{}))}
@@ -872,7 +859,7 @@ function renderDetailTabs(){
  }
  $("#tab-tips").innerHTML=`<div class="panel"><h3>📈 Tips · mercado de probabilidades</h3>${marketHTML}</div>`;
  const sbtn=$("#shareBestTip");if(sbtn&&shareInfo)sbtn.onclick=()=>shareTipImage(shareInfo);
- const rb=$("#rosterBox");if(rb)rb.innerHTML=bb?"":rostersHTML(currentLiveSummary);
+ $("#tab-lineups").innerHTML=bb?'<div class="panel"><h3>👥 Escalações</h3><p class="muted">Escalações disponíveis apenas para partidas de futebol.</p></div>':rostersHTML(currentLiveSummary);
  const rh=bb?renderHistoryBB:renderHistory;
  $("#tab-stats").innerHTML=`
   <div class="panel">
@@ -888,11 +875,7 @@ function renderDetailTabs(){
    </div>
   </div>`;
  $("#tab-table").innerHTML=standingsHTML(currentStandings,g)+h2hHTML(g);
- const insights=bb?aiAnalysisBB(g,h,a,p):aiAnalysis(g,h,a,currentLiveSummary);
- $("#tab-ai").innerHTML=`
-  <div class="ai-box"><h4>🤖 RADAR IA · ANÁLISE AUTOMÁTICA</h4><div class="ai-text">${insights.map(x=>`<p>${safe(x)}</p>`).join("")}</div></div>
-  <div class="panel"><h3>Como interpretar</h3><p class="muted" style="line-height:1.7">A análise resume resultados e médias anteriores. Ela não é uma previsão garantida, não substitui informações oficiais e pode ficar limitada quando há poucos dados disponíveis.</p></div>`;
-}
+ }
 
 function matchHTML(g,extra=""){return`<article class="match ${g.live?"live-match":""} ${extra}" data-id="${safe(g.id)}" role="button" tabindex="0"><div class="match-top"><span>${safe(g.league)}</span><span class="${g.live?"status-live":""}">${g.live?'<span class="live-dot"></span>':""}${safe(g.state)}</span></div><div class="teams">${teamHTML(g.home,g.homeLogo)}<div class="score">${safe(g.hs)}</div>${teamHTML(g.away,g.awayLogo)}<div class="score">${safe(g.as)}</div></div><div class="meta">${safe(formatDate(g.date))}</div><div class="tap-hint"><span>Toque para abrir a partida</span><strong>VER DETALHES →</strong></div></article>`}
 function bindMatchCards(box,list){
@@ -1773,52 +1756,8 @@ $("#newsCompSelect").onchange=loadNewsTeams;
 $("#newsTeamSelect").onchange=loadClubNews;
 $("#newsRefresh").onclick=loadClubNews;
 
-/* CLASSIFICAÇÃO E ESCALAÇÕES EM EXTRAS */
-let extraLineupGames=[];
-function initCompetitionTools(){
- const opts=FB_COMPS.filter(c=>c.path),html=opts.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.name)+'</option>').join("");
- ["#standCompSelect","#lineupCompSelect"].forEach(sel=>{$(sel).innerHTML=html});
- $("#standCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
- $("#lineupCompSelect").value=FB_COMPS.some(c=>c.id===selected&&c.path)?selected:"bra";
- loadExtraStandings();loadExtraLineupGames();
-}
-async function loadExtraStandings(){
- const comp=FB_COMPS.find(c=>c.id===$("#standCompSelect").value),box=$("#standExtraContent");
- if(!comp?.path||!box)return;
- box.innerHTML='<div class="loading">Carregando classificação...</div>';
- try{
-  const data=await standData(comp.path),groups=data.children?.length?data.children:[data],rows=[];
-  const walk=node=>{(node.standings?.entries||[]).forEach(e=>rows.push(e));(node.children||[]).forEach(walk)};
-  groups.forEach(walk);
-  if(!rows.length){box.innerHTML='<div class="empty">Classificação indisponível para este campeonato.</div>';return}
-  const val=(e,names)=>{const x=(e.stats||[]).find(v=>names.includes(v.name));return x?(x.displayValue??x.value):"—"};
-  const body=rows.map((e,i)=>'<tr><td>'+safe(val(e,["rank"])||i+1)+'</td><td>'+safe(e.team?.displayName||e.team?.name||"")+'</td><td>'+safe(val(e,["points"]))+'</td><td>'+safe(val(e,["gamesPlayed"]))+'</td><td>'+safe(val(e,["wins"]))+'</td><td>'+safe(val(e,["ties","draws"]))+'</td><td>'+safe(val(e,["losses"]))+'</td><td>'+safe(val(e,["pointDifferential","goalDifferential"]))+'</td></tr>').join("");
-  box.innerHTML='<strong>'+safe(comp.name)+'</strong><div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>SG</th></tr>'+body+'</table></div><p class="market-note">Tabela fornecida pela ESPN.</p>';
- }catch(e){box.innerHTML='<div class="empty">Não foi possível carregar a classificação agora. Tente novamente.</div>'}
-}
-async function loadExtraLineupGames(){
- const comp=FB_COMPS.find(c=>c.id===$("#lineupCompSelect").value),sel=$("#lineupMatchSelect"),box=$("#lineupExtraContent");
- if(!comp?.path||!sel||!box)return;
- sel.innerHTML='<option value="">Carregando partidas...</option>';box.innerHTML='<div class="loading">Buscando partidas...</div>';
- try{
-  const list=await fetchScoreboard(comp,offsetDay());extraLineupGames=list;
-  sel.innerHTML='<option value="">Selecione uma partida</option>'+list.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.home)+' x '+safe(g.away)+' · '+safe(formatDate(g.date))+'</option>').join("");
-  box.innerHTML=list.length?'<div class="empty">Escolha uma partida para consultar as escalações.</div>':'<div class="empty">Nenhuma partida encontrada para esta competição na data selecionada no Radar FC.</div>';
- }catch(e){extraLineupGames=[];sel.innerHTML='<option value="">Nenhuma partida disponível</option>';box.innerHTML='<div class="empty">Não foi possível buscar as partidas agora.</div>'}
-}
-async function loadExtraLineup(){
- const id=$("#lineupMatchSelect").value,game=extraLineupGames.find(g=>String(g.id)===String(id)),box=$("#lineupExtraContent");
- if(!game||!box){if(box)box.innerHTML='<div class="empty">Selecione uma partida.</div>';return}
- box.innerHTML='<div class="loading">Buscando escalações...</div>';
- try{const summary=await fetchLiveSummary(game);box.innerHTML=rostersHTML(summary)}
- catch(e){box.innerHTML='<div class="empty">Escalações indisponíveis no momento. A ESPN pode ainda não ter divulgado os titulares.</div>'}
-}
-$("#standCompSelect").onchange=loadExtraStandings;$("#standRefresh").onclick=loadExtraStandings;
-$("#lineupCompSelect").onchange=loadExtraLineupGames;$("#lineupGamesRefresh").onclick=loadExtraLineupGames;
-$("#lineupMatchSelect").onchange=loadExtraLineup;
-
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-radar",id==="radar");$("#refresh").style.display=id==="radar"?"block":"none";$("#bottomNav").style.display=id==="matchPage"?"none":"flex"}
-function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"){if(!$("#watchCompSelect").options.length)fillExtraSelects();if(!$("#standCompSelect").options.length)initCompetitionTools()}}
+function goPage(id){document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));showPage(id);if(id==="live"){renderLive();liveTick()}if(id==="controle"){renderBank();renderDayHistory()}if(id==="alav"){updateAlvSportUI();renderAlvHistory();alvEnsure()}if(id==="extras"&&!$("#watchCompSelect").options.length)fillExtraSelects()}
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.dataset.page);window.scrollTo(0,0)});
 $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
