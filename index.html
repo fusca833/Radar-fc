@@ -163,7 +163,7 @@ body.on-radar #dayBar.has{display:block}
 <section class="page active" id="radar">
  <div class="mode-switch" id="sportSwitch" style="grid-template-columns:1fr 1fr"><button data-sport="football" class="active">⚽ Futebol</button><button data-sport="basketball">🏀 Basquete</button></div>
  <div class="hero"><h2 id="heroTitle">O futebol em um só lugar.</h2><p id="heroText">Partidas, placares ao vivo, estatísticas e fase recente dos clubes.</p></div>
- <div class="toolbar"><button class="active" data-day="today">Hoje</button><button data-day="tomorrow">Amanhã</button><button data-day="yesterday">Ontem</button></div>
+ <div class="toolbar"><button class="active" data-day="today">Hoje</button><button data-day="tomorrow">Amanhã</button><button data-day="yesterday">Ontem</button><label style="display:flex;align-items:center;gap:7px;background:var(--c1);border:1px solid var(--b1);border-radius:10px;padding:0 10px;font-size:12px">📅 Outra data <input id="calendarDate" type="date" style="width:auto;margin:0;padding:8px;background:transparent;border:0;color:var(--tx)"></label></div>
  <div class="section"><h3>Competições</h3><span class="muted">Escolha uma opção</span></div>
  <div class="leagues" id="leagues"></div>
  <div class="filters" id="filters">
@@ -300,7 +300,7 @@ body.on-radar #dayBar.has{display:block}
 </section>
 
 <section class="page" id="extras">
- <div class="hero"><h2>📺 Onde assistir & 📰 Notícias</h2><p>Consulte opções de transmissão no Brasil e acompanhe notícias recentes dos clubes.</p></div>
+ <div class="hero"><h2>📺 Onde assistir & 📰 Notícias</h2><p>Consulte opções de transmissão no Brasil e acompanhe notícias recentes dos clubes, com tradução automática para português.</p></div>
  <div class="section"><h3>📺 Onde assistir às partidas</h3></div>
  <div class="panel">
   <label for="watchCompSelect">Campeonato</label>
@@ -352,7 +352,7 @@ function scoreUrl(path,dates){
 let sport="football";
 const curComps=()=>sport==="basketball"?BB_COMPS:FB_COMPS;
 const allComps=()=>sport==="basketball"?BB_COMPS.filter(c=>c.path&&c.inAll!==false):FB_COMPS.filter(c=>c.path);
-let selected="all",day="today",games=[],loading=false,currentMatch=null,currentHistHome=[],currentHistAway=[],currentLiveSummary=null,currentStandings=null,currentH2H=[];
+let selected="all",day="today",customDate="",games=[],loading=false,currentMatch=null,currentHistHome=[],currentHistAway=[],currentLiveSummary=null,currentStandings=null,currentH2H=[];
 let searchText="",onlyLive=false,top4Only=false,top4Token=0,top4P=null,lastFailed=0,pageBefore="radar",lastLoadAt=0,pendingLoad=false;
 const historyCache=new Map(),standCache=new Map(),$=s=>document.querySelector(s);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
@@ -363,7 +363,7 @@ const pn=v=>{const n=parseFloat(String(v).trim().replace(",","."));return Number
 function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let settings=read("radarSettings",{});if(!settings||typeof settings!=="object"||Array.isArray(settings))settings={};
 if(settings.sport==="basketball")sport="basketball";
-const curKey=()=>sport+"|"+selected+"|"+day;
+const curKey=()=>sport+"|"+selected+"|"+day+"|"+(customDate||"");
 
 /* CACHE DO HISTÓRICO (localStorage, 3 horas) */
 const HIST_TTL=3*3600000,MIN_SAMPLE=5,HIST_N=15,VENUE_MIN=4,VENUE_W=0.6;
@@ -426,7 +426,8 @@ document.querySelectorAll("[data-sport]").forEach(b=>b.onclick=()=>{if(sport!==b
 /* DATAS E PARSE */
 function dateKey(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
 function offsetDay(){return day==="tomorrow"?1:day==="yesterday"?-1:0}
-function dateISO(){return dateKey(offsetDay()).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")}
+function matchDateKey(extra=0){if(day==="custom"&&customDate){const d=new Date(customDate+"T12:00:00");d.setDate(d.getDate()+extra);return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}return dateKey(offsetDay()+extra)}
+function dateISO(){return matchDateKey().replace(/^(\\d{4})(\\d{2})(\\d{2})$/,"$1-$2-$3")}
 function getScore(v){if(v===null||v===undefined)return NaN;const n=Number(typeof v==="object"?(v.value??v.displayValue):v);return Number.isFinite(n)?n:NaN}
 function getTeamLogo(t){return t?.logo||t?.logos?.[0]?.href||""}
 function getStatus(e,c){const t=(c.status||e.status||{}).type||{},state=String(t.state||"").toLowerCase(),description=String(t.shortDetail||t.description||"");if(t.completed===true||state==="post")return{label:"Encerrado",live:false,completed:true};if(state==="in")return{label:description||"AO VIVO",live:true,completed:false};return{label:description||"Agendado",live:false,completed:false}}
@@ -441,7 +442,7 @@ function renderLeagues(){
 }
 /* CORREÇÃO DE FUSO: busca o dia e o dia seguinte e filtra pela data LOCAL (jogos da noite no Brasil entram no dia certo) */
 async function fetchScoreboard(comp,off=offsetDay()){
- const date=dateKey(off),next=dateKey(off+1);
+ const date=matchDateKey(),next=matchDateKey(1);
  const urls=[scoreUrl(comp.path,date),scoreUrl(comp.path,next)];
  const seen=new Map();let ok=0,lastError=null;
  const res=await Promise.all(urls.map(async u=>{try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(!Array.isArray(d.events))throw Error("Resposta sem partidas");return d.events}catch(e){lastError=e;return null}}));
@@ -1531,7 +1532,7 @@ function renderGames(failed=0){
  lastFailed=failed;
  $("#filters").style.display="flex";
  const list=visibleGames();
- $("#title").textContent=top4Only?"🔥 Top 4 do dia · melhor palpite "+top4Min()+"%+":selected==="all"?"Partidas de todas as competições":curComps().find(c=>c.id===selected)?.name||"Partidas";
+ $("#title").textContent=top4Only?"🔥 Top 4 · melhor palpite "+top4Min()+"%+":selected==="all"?"Partidas de todas as competições":curComps().find(c=>c.id===selected)?.name||"Partidas";
  $("#count").textContent=(list.length===games.length?games.length:list.length+" de "+games.length)+" jogo(s)";
  $("#duplaHistorySection").style.display="none";const box=$("#matches");
  updateDayBar();
@@ -1576,7 +1577,7 @@ async function updateDayBar(){
  if(changed){savePicksSoon();renderDayHistory()}
  const total=g+r+p;
  if(!total){el.classList.remove("has");return}
- const dayName=day==="today"?"HOJE":day==="tomorrow"?"AMANHÃ":"ONTEM",
+ const dayName=day==="today"?"HOJE":day==="tomorrow"?"AMANHÃ":day==="yesterday"?"ONTEM":fmtKey(matchDateKey()).toUpperCase(),
  scope=selected==="all"||selected==="dupla"?"todas as competições":(curComps().find(c=>c.id===selected)?.name||""),
  cls=g+r===0?"":g>=r?"green":"red";
  el.innerHTML=`<div class="daybox"><div><div class="daytit">🎯 ACERTOS · ${dayName} · ${safe(scope).toUpperCase()}</div><div class="dayscore ${cls}">${g}/${total}</div></div><div class="daydet"><span class="green">✅ ${g} green</span> · <span class="red">❌ ${r} red</span><br>⏳ ${p} em aberto${nodata?" · "+nodata+" sem dados":""}</div></div><div class="daynote">Palpite gravado de cada jogo: o mercado mais provável do jogo, o mesmo do card.</div>`;
@@ -1732,6 +1733,10 @@ async function loadNewsTeams(){
  }
  loadClubNews();
 }
+async function translateNewsText(value){
+ const original=String(value||"").trim();if(!original)return"";
+ try{const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q="+encodeURIComponent(original);const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("translation");const d=await r.json();const translated=(d[0]||[]).map(x=>x[0]||"").join("").trim();return translated||original}catch(e){return original}
+}
 async function loadClubNews(){
  const token=++extraNewsToken,path=FB_COMPS.find(c=>c.id===$("#newsCompSelect").value)?.path,team=$("#newsTeamSelect").value||"all",box=$("#newsContent");
  if(!path||!box)return;
@@ -1742,8 +1747,11 @@ async function loadClubNews(){
   const d=await r.json();if(token!==extraNewsToken)return;
   const articles=(d.articles||d.feed||[]).filter(a=>a.headline||a.description);
   if(!articles.length){box.innerHTML='<div class="empty">Nenhuma notícia disponível para esta seleção no momento.</div>';return}
-  box.innerHTML=articles.slice(0,14).map(a=>{
-   const title=a.headline||a.title||"Notícia",desc=a.description||a.summary||"",href=a.links?.web?.href||a.links?.mobile?.href||a.link||"",img=a.images?.[0]?.url||a.images?.[0]?.href||"",date=newsDate(a.published||a.lastModified||a.last_modified);
+  box.innerHTML='<div class="loading">Traduzindo notícias para português...</div>';
+  const translatedArticles=await Promise.all(articles.slice(0,14).map(async a=>{const title=a.headline||a.title||"Notícia",desc=a.description||a.summary||"";const translated=await translateNewsText(title+"\n"+desc);const cut=translated.indexOf("\n");return{a,title:cut>=0?translated.slice(0,cut).trim():translated,desc:cut>=0?translated.slice(cut+1).trim():desc}}));
+  if(token!==extraNewsToken)return;
+  box.innerHTML=translatedArticles.map(({a,title,desc})=>{
+   const href=a.links?.web?.href||a.links?.mobile?.href||a.link||"",img=a.images?.[0]?.url||a.images?.[0]?.href||"",date=newsDate(a.published||a.lastModified||a.last_modified);
    return '<article style="padding:12px 0;border-bottom:1px solid var(--b2)">'+(img?'<img src="'+safe(img)+'" alt="" loading="lazy" style="width:100%;max-height:170px;object-fit:cover;border-radius:10px;margin-bottom:9px">':'')+
     '<div style="font-size:10px;color:var(--mu);margin-bottom:5px">'+safe(date)+'</div><strong style="font-size:14px">'+safe(title)+'</strong>'+
     (desc?'<p style="font-size:12px;line-height:1.6;color:var(--tx2);margin:7px 0">'+safe(desc)+'</p>':'')+
@@ -1762,6 +1770,7 @@ document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{goPage(b.data
 $("#backToRadar").onclick=()=>goPage(pageBefore||"radar");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".detail-panel").forEach(x=>x.classList.toggle("active",x.id==="tab-"+b.dataset.tab))});
 document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=b.dataset.day;document.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("active",x===b));games=[];load()});
+const calendarDateInput=$("#calendarDate");if(calendarDateInput){const now=new Date();calendarDateInput.value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");calendarDateInput.onchange=()=>{if(!calendarDateInput.value)return;customDate=calendarDateInput.value;day="custom";document.querySelectorAll("[data-day]").forEach(x=>x.classList.remove("active"));games=[];load()}}
 
 /* PÁGINA AO VIVO: futebol (gols, escanteios, cartões, chutes no alvo) e basquete (vencedor e total de pontos pelo ritmo e pelo relógio) */
 let liveSport=settings.liveSport==="basketball"?"basketball":"football";
