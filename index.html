@@ -1043,7 +1043,7 @@ function multiLvKey(){return multiMode==="reliable"?"reliable":multiMode==="r75"
 function multiKey(){return dateKey(offsetDay())+(multiMode==="reliable"?"c":multiMode==="custom"?"x":"")+(sport==="basketball"?"b":"")}
 function fmtKey(k){return String(k).slice(6,8)+"/"+String(k).slice(4,6)+"/"+String(k).slice(0,4)}
 function multiTitle(m){
- const b=m.level==="custom"?"Criada por você":m.level==="reliable"?"Confiável":m.level==="r75"?"75% a 100%":m.level==="lev"?"Alavancagem":m.level==="ia95"?(m.sp==="bb"?"IA 90%":"IA 95%"):"IA · "+(multiLevels[m.level]?.name||"");
+ const b=m.level==="custom"?"Criar aposta":m.level==="reliable"?"Confiável":m.level==="r75"?"75% a 100%":m.level==="lev"?"Alavancagem":m.level==="ia95"?(m.sp==="bb"?"IA 90%":"IA 95%"):"IA · "+(multiLevels[m.level]?.name||"");
  return b+(m.sp==="bb"?" 🏀":"")
 }
 function legCandidates(p,g){
@@ -1211,7 +1211,7 @@ function multiHTML(m){
  tag={green:'<span class="green">✅ GREEN</span>',red:'<span class="red">❌ RED</span>',pending:'<span class="muted">⏳ Em aberto</span>'};
  return`<div class="panel" style="margin-top:12px"><h3>🎯 ${m.legs.length>1?"Múltipla":"Simples"} ${safe(multiTitle(m))} · ${m.legs.length} jogo${m.legs.length>1?"s":""} ${tag[st]}</h3>
  <div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>PROBABILIDADE COMBINADA</small><strong class="green">${(comb*100).toFixed(0)}%</strong></div><div class="dupla-stat"><small>ODD JUSTA</small><strong>${odd}</strong></div></div>
- ${m.legs.map((l,i)=>`<div class="dupla-record"><strong>${safe(l.home)} x ${safe(l.away)}</strong><br><span class="muted">${safe(l.league)} · ${safe(formatDate(l.date))}</span><br>🎯 ${safe(l.label)} · <strong>${Math.round(l.prob)}%</strong>${l.raw!==undefined&&Math.abs(l.raw-l.prob)>=1?` <span class="muted">(modelo ${Math.round(l.raw)}%)</span>`:""} · odd justa ${(100/l.prob).toFixed(2).replace(".",",")}${l.score?" · placar "+safe(l.score):""} ${tag[l.result]}${l.result==="pending"&&m.level!=="custom"?`<br><button class="legbtn" data-swap="${i}">🔄 Trocar jogo</button>`:""}</div>`).join("")}
+ ${m.legs.map((l,i)=>`<div class="dupla-record"><strong>${safe(l.home)} x ${safe(l.away)}</strong><br><span class="muted">${safe(l.league)} · ${safe(formatDate(l.date))}</span><br>🎯 ${safe(l.label)} · <strong>${Math.round(l.prob)}%</strong>${l.gj?` <span class="muted">(os 2 mercados juntos: ${Math.round(l.gj)}%)</span>`:""}${l.raw!==undefined&&Math.abs(l.raw-l.prob)>=1?` <span class="muted">(modelo ${Math.round(l.raw)}%)</span>`:""} · odd justa ${(100/l.prob).toFixed(2).replace(".",",")}${l.score?" · placar "+safe(l.score):""} ${tag[l.result]}${l.result==="pending"&&m.level!=="custom"?`<br><button class="legbtn" data-swap="${i}">🔄 Trocar jogo</button>`:""}</div>`).join("")}
  <div style="background:var(--c3);border:1px solid var(--b1);border-radius:12px;padding:12px;margin-top:10px"><label>💵 Odd da casa (opcional)</label><input id="multiOdd" type="text" inputmode="decimal" placeholder="Ex.: 3,20" value="${m.odd?String(m.odd).replace(".",","):""}"><div id="multiEV" class="market-note" style="margin-top:0">${evHTML(m)}</div></div>
  <button class="full" id="multiCopy" style="margin-top:10px">📋 Copiar ${m.legs.length>1?"múltipla":"simples"}</button>
  <button class="full" id="multiShare" style="margin-top:8px">📤 Compartilhar imagem</button>
@@ -1282,8 +1282,8 @@ async function generateMulti(){
   renderMultiResult();renderDuplaHistory()
  }catch(e){const m2=$("#multiMsg");if(m2)m2.textContent="Não foi possível gerar agora. Tente novamente."}finally{multiBusy=false}
 }
-/* CRIAR MÚLTIPLA: você escolhe jogos e mercados; o app calcula e destaca os mais prováveis */
-let customSel=[],customGid=null;const customAn=new Map();
+/* CRIAR APOSTA AUTOMÁTICO: o app analisa os jogos do dia e monta, em cada jogo, a melhor combinação de 2 mercados (ex.: ambos marcam + mais de 1,5 gols) */
+let customSel=[];const customAn=new Map();let customSize=3,customMin=75,customBusy=false;
 function combOf(m){return m.comb>0?m.comb:m.legs.reduce((x,l)=>x*l.prob/100,1)}
 function allCandsFB(p,g,h,a){
  const both=fn=>(wfrac(h,fn,true)+wfrac(a,fn,false))/2,e05=both(x=>x.scored+x.conceded>=1),m05=(1-Math.exp(-(p.lH+p.lA)))*100;
@@ -1298,71 +1298,63 @@ function allCandsFB(p,g,h,a){
 async function analyzeGame(g){
  const id=String(g.id);if(customAn.has(id))return customAn.get(id);
  const[h,a]=await Promise.all([teamHistory(g.path,g.homeId),teamHistory(g.path,g.awayId)]);
+ if(h.length<8||a.length<8)return null;
  const p=calcProbs(h,a,g.path);if(!p)return null;
  const an={g,p,cands:allCandsFB(p,g,h,a)};customAn.set(id,an);return an
 }
-/* jogos diferentes: multiplica. Mesmo jogo: usa a matriz de placares (Poisson) para os mercados juntos */
-function customJoint(legs){
- const by={};legs.forEach(l=>(by[l.gid]=by[l.gid]||[]).push(l));let comb=1;
- Object.values(by).forEach(G=>{
-  const an=customAn.get(G[0].gid);
-  if(G.length===1||!an){G.forEach(l=>comb*=l.prob/100);return}
-  const ph=pois(an.p.lH),pa=pois(an.p.lA);let s=0,t=0;
-  for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){const q=ph[i]*pa[j];t+=q;if(G.every(l=>evalLeg(l.key,i,j)==="green"))s+=q}
-  comb*=t?s/t:0
- });
- return comb
+const famOf=k=>/^(win|dc)/.test(k)?"r":/^bt/.test(k)?"b":"g";
+function matProb(an,keys){
+ const ph=pois(an.p.lH),pa=pois(an.p.lA);let s=0,t=0;
+ for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){const q=ph[i]*pa[j];t+=q;if(keys.every(k=>evalLeg(k,i,j)==="green"))s+=q}
+ return t?s/t:0
+}
+/* melhor par de mercados de famílias diferentes no mesmo jogo. A chance conjunta vem da matriz de placares (Poisson), reescalada para bater com as probabilidades já ajustadas de cada mercado. Pares em que um mercado já implica o outro são descartados. */
+function bestPair(an){
+ let best=null;
+ an.cands.forEach((a,i)=>an.cands.slice(i+1).forEach(b=>{
+  if(famOf(a.key)===famOf(b.key))return;
+  const pj=matProb(an,[a.key,b.key]);if(!(pj>0))return;
+  const m=Math.min(matProb(an,[a.key]),matProb(an,[b.key])),r=m>0?pj/m:0;
+  if(r>0.97)return;
+  const joint=Math.min(a.prob,b.prob)*r;
+  if(!best||joint>best.joint)best={a,b,joint}
+ }));
+ return best
 }
 function customGames(){return games.filter(g=>g.homeId&&g.awayId&&g.path&&!g.completed&&!g.live)}
 function renderCustom(){
  const c=$("#multiControls");if(!c)return;
- const list=customGames();
- if(!list.length){c.innerHTML='<div class="empty">Nenhum jogo disponível nesta data (precisa ter histórico e ainda não ter começado).</div>';return}
- if(!customGid||!list.some(g=>String(g.id)===customGid))customGid=String(list[0].id);
- c.innerHTML='<div class="muted" style="margin-bottom:10px">Escolha o jogo e toque nos mercados que quiser, inclusive de jogos diferentes. Os 3 mais prováveis de cada jogo vêm com ⭐. No mesmo jogo, a chance combinada é calculada em conjunto (ex.: ambos marcam + mais de 0,5 gols).</div><label>Jogo</label><select id="cuGame">'+list.map(g=>'<option value="'+safe(g.id)+'"'+(String(g.id)===customGid?" selected":"")+'>'+safe(g.home)+" x "+safe(g.away)+" · "+safe(g.league)+'</option>').join("")+'</select><div id="cuMk"></div><div id="cuTicket"></div>';
- $("#cuGame").onchange=e=>{customGid=e.target.value;renderCustomMk()};
- renderCustomMk();renderCustomTicket()
+ c.innerHTML='<div class="muted" style="margin-bottom:10px">Toque em gerar e o app analisa os jogos do dia e monta sozinho, em cada jogo, a melhor combinação de 2 mercados (por exemplo ambos marcam + mais de 1,5 gols). Só entram jogos com pelo menos 8 partidas de histórico por time, fora de copas e sem sinal de risco. Os jogos vêm ordenados pela maior chance.</div>'+
+ '<label>Quantidade de jogos</label><select id="cuSize">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(customSize===n?" selected":"")+'>'+(n===1?"1 jogo":n+" jogos")+'</option>').join("")+'</select>'+
+ '<label>Chance mínima da combinação de cada jogo</label><select id="cuMin">'+[65,70,75,80,85].map(n=>'<option value="'+n+'"'+(customMin===n?" selected":"")+'>'+n+'%</option>').join("")+'</select>'+
+ '<button class="full" id="cuGen">🛠 Gerar Criar Aposta</button><div class="muted" id="cuMsg" style="margin-top:8px"></div>';
+ $("#cuSize").onchange=e=>{customSize=Number(e.target.value)};
+ $("#cuMin").onchange=e=>{customMin=Number(e.target.value)};
+ $("#cuGen").onclick=generateCustom
 }
-async function renderCustomMk(){
- const box=$("#cuMk"),g=customGames().find(x=>String(x.id)===customGid);if(!box||!g)return;
- box.innerHTML='<div class="loading">Analisando o jogo...</div>';
- let an=null;try{an=await analyzeGame(g)}catch(e){}
- const b2=$("#cuMk");if(!b2||customGid!==String(g.id))return;
- if(!an){b2.innerHTML='<div class="empty">Sem histórico suficiente para este jogo (mínimo '+MIN_SAMPLE+' jogos de cada time).</div>';return}
- const top=an.cands.slice().sort((x,y)=>y.prob-x.prob).slice(0,3).map(c=>c.key);
- b2.innerHTML=(an.p.risky?'<div class="warnbox">⚠️ Jogo de risco maior: '+safe(an.p.riskReasons.join(", "))+'.</div>':"")+'<div class="market-grid" style="grid-template-columns:repeat(2,1fr)">'+an.cands.map(c=>{const on=customSel.some(s=>s.gid===customGid&&s.key===c.key);return'<button class="'+(on?"active":"")+'" data-ck="'+safe(c.key)+'" style="padding:10px 6px;font-size:12px">'+(top.includes(c.key)?"⭐ ":"")+safe(c.label)+'<br><b>'+Math.round(c.prob)+'%</b></button>'}).join("")+'</div>';
- b2.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>{
-  const c=an.cands.find(x=>x.key===b.dataset.ck),i=customSel.findIndex(s=>s.gid===customGid&&s.key===c.key);
-  if(i>=0)customSel.splice(i,1);else customSel.push({gid:customGid,g:an.g,key:c.key,label:c.label,prob:c.prob,raw:c.raw});
-  b.classList.toggle("active",i<0);renderCustomTicket()
- })
-}
-function renderCustomTicket(){
- const box=$("#cuTicket");if(!box)return;
- if(!customSel.length){box.innerHTML='<div class="market-note">Toque nos mercados acima para montar a sua múltipla.</div>';return}
- const comb=customJoint(customSel),odd=comb>0?(1/comb).toFixed(2).replace(".",","):"—";
- box.innerHTML='<div class="panel" style="margin-top:12px"><h3>🛠 Sua múltipla · '+customSel.length+' seleç'+(customSel.length>1?"ões":"ão")+'</h3>'+
- customSel.map((s,i)=>'<div class="dupla-record"><strong>'+safe(s.g.home)+" x "+safe(s.g.away)+'</strong><br>🎯 '+safe(s.label)+" · <strong>"+Math.round(s.prob)+'%</strong> <button class="legbtn" data-cu="'+i+'">✖ Remover</button></div>').join("")+
- '<div class="dupla-stats" style="grid-template-columns:repeat(2,1fr)"><div class="dupla-stat"><small>CHANCE COMBINADA</small><strong class="'+(comb>0?"green":"red")+'">'+Math.round(comb*100)+'%</strong></div><div class="dupla-stat"><small>ODD JUSTA</small><strong>'+odd+'</strong></div></div>'+
- (comb===0?'<div class="warnbox">Essa combinação é impossível (mercados que se excluem no mesmo jogo).</div>':"")+
- '<button class="full" id="cuSave">💾 Salvar esta múltipla</button><div class="market-note">A chance combinada usa só o modelo de Poisson para os mercados do mesmo jogo, então pode diferir um pouco dos percentuais individuais. A "odd justa" é só uma referência, não é a odd de nenhuma casa. Sem garantia de resultado.</div></div>';
- box.querySelectorAll("[data-cu]").forEach(b=>b.onclick=()=>{customSel.splice(Number(b.dataset.cu),1);renderCustomMk();renderCustomTicket()});
- const sv=$("#cuSave");if(sv)sv.onclick=saveCustom
-}
-function saveCustom(){
- if(!customSel.length)return;
- const key=multiKey(),ex=multiplas[key];
- if(ex&&ex.legs.some(l=>l.result!=="pending")){toast("A múltipla criada deste dia já tem jogos encerrados.",3500);return}
- const comb=customJoint(customSel);
- if(!(comb>0)){toast("Combinação impossível.",2500);return}
- multiplas[key]={level:"custom",comb,created:Date.now(),legs:customSel.map(s=>({id:s.g.id,path:s.g.path,league:s.g.league,home:s.g.home,away:s.g.away,date:s.g.date,key:s.key,label:s.label,prob:Math.round(s.prob*10)/10,raw:Math.round(s.raw*10)/10,result:"pending"}))};
- saveMultiplas();customSel=[];renderCustomTicket();renderMultiResult();renderDuplaHistory();toast("✅ Múltipla salva! O green ou red é conferido sozinho.",3500)
+async function generateCustom(){
+ if(customBusy)return;
+ const msg=$("#cuMsg"),key=multiKey(),ex=multiplas[key];
+ if(ex&&ex.legs.some(l=>l.result!=="pending")){msg.textContent="Esta aposta já tem jogos encerrados e não pode ser substituída.";return}
+ customBusy=true;msg.textContent="Analisando os jogos e o histórico dos times...";
+ try{
+  const pool=customGames().filter(eligible);
+  const res=await Promise.all(pool.map(async g=>{try{const an=await analyzeGame(g);if(!an||an.p.risky)return null;const b=bestPair(an);return b&&b.joint>=customMin?{g,a:b.a,b:b.b,joint:b.joint}:null}catch(e){return null}}));
+  const top=res.filter(Boolean).sort((x,y)=>y.joint-x.joint).slice(0,customSize),m2=$("#cuMsg");if(!m2)return;
+  if(!top.length){m2.textContent="Nenhum jogo chegou a "+customMin+"% nesta data (já considerando os filtros do app). Baixe a chance mínima ou tente outra data.";return}
+  const legs=[];
+  top.forEach(t=>[t.a,t.b].forEach(c=>legs.push({id:t.g.id,path:t.g.path,league:t.g.league,home:t.g.home,away:t.g.away,date:t.g.date,key:c.key,label:c.label,prob:Math.round(c.prob*10)/10,raw:Math.round(c.raw*10)/10,gj:Math.round(t.joint*10)/10,result:"pending"})));
+  multiplas[key]={level:"custom",comb:top.reduce((x,t)=>x*t.joint/100,1),created:Date.now(),legs};
+  saveMultiplas();
+  m2.textContent=top.length<customSize?"Gerada! (só "+top.length+" jogo(s) atingiram "+customMin+"%)":"Gerada!";
+  renderMultiResult();renderDuplaHistory()
+ }catch(e){const m2=$("#cuMsg");if(m2)m2.textContent="Não foi possível gerar agora. Tente novamente."}finally{customBusy=false}
 }
 
 function renderMultiBox(){
  const key=dateKey(offsetDay()),bb=sport==="basketball";
  $("#matches").innerHTML=`<div class="dupla-wrap"><div class="dupla-heading"><strong>🎯 MÚLTIPLA DO DIA${bb?" 🏀":""}</strong><span>${fmtKey(key)}</span></div>
- <div class="mode-switch"><button data-mmode="reliable" class="${multiMode==="reliable"?"active":""}">✅ Confiável</button><button data-mmode="custom" class="${multiMode==="custom"?"active":""}">🛠 Criar</button><button data-mmode="ai" class="${multiMode==="ai"?"active":""}">🤖 IA ${bb?"90":"95"}%</button></div>
+ <div class="mode-switch"><button data-mmode="reliable" class="${multiMode==="reliable"?"active":""}">✅ Confiável</button><button data-mmode="custom" class="${multiMode==="custom"?"active":""}">🛠 Criar aposta</button><button data-mmode="ai" class="${multiMode==="ai"?"active":""}">🤖 IA ${bb?"90":"95"}%</button></div>
  <div id="multiControls"></div></div><div id="multiResult"></div>`;
  document.querySelectorAll("[data-mmode]").forEach(b=>b.onclick=()=>{multiMode=b.dataset.mmode;document.querySelectorAll("[data-mmode]").forEach(x=>x.classList.toggle("active",x===b));renderMultiControls();renderMultiResult()});
  renderMultiControls();renderMultiResult()
